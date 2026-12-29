@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { supabase, hasCloud } from '../lib/supabase'
 import { enablePush, permission, pushSupported, testPush, currentSubscription } from '../lib/push'
 import { connectWidget, widgetIntent, WIDGET_APK } from '../lib/widget'
+import { callAi } from '../lib/ai'
 import { SHOP_ITEMS } from '@shared/shop.js'
 import { BELTS, beltById, nextBeltOf } from '@shared/belts.js'
 import { play } from '../lib/sound'
@@ -183,6 +184,34 @@ function Reminders() {
   )
 }
 
+const AI_LABEL = { chat: '💬 Chat', food: '📸 Fotos de comida', english: '✍️ Inglés', coach: '🧠 Coach' }
+
+function AiStatus() {
+  const [st, setSt] = useState(null)
+  const [err, setErr] = useState(null)
+  useEffect(() => {
+    callAi('status').then(setSt).catch((e) => setErr(e.message))
+  }, [])
+  if (err) return <p className="text-sm font-bold text-muted">{err}</p>
+  if (!st) return <p className="text-sm font-bold text-muted">Consultando…</p>
+  return (
+    <>
+      <p className={`rounded-2xl px-3 py-2 text-sm font-black ${st.key ? 'bg-[#E6F8EC] text-jade' : 'bg-[#FFF1D6] text-[#B07400]'}`}>
+        {st.key ? `✓ IA conectada · ${st.model}` : '⚠️ Falta tu llave de Anthropic (ver la guía, parte E)'}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {Object.keys(AI_LABEL).map((k) => (
+          <div key={k} className="rounded-2xl bg-paper p-2.5">
+            <p className="text-xs font-black text-muted">{AI_LABEL[k]}</p>
+            <p className="font-black">{st.used?.[k] || 0}/{st.limits?.[k]} hoy</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs font-bold text-muted">La IA usa tu llave de Anthropic: cada uso cuesta centavos. Los límites diarios evitan sorpresas.</p>
+    </>
+  )
+}
+
 function WidgetSetup() {
   const { userId } = useStore()
   const toast = useToast()
@@ -328,6 +357,7 @@ export default function Profile() {
 
       <Group emoji="🔔" title="Recordatorios"><Reminders /></Group>
       <Group emoji="📱" title="Widget de Android"><WidgetSetup /></Group>
+      {hasCloud && <Group emoji="🧠" title="IA de Kihap"><AiStatus /></Group>}
 
       <Group emoji="⚙️" title="App">
         <Row label="🔊 Sonidos de logro"><Switch checked={settings.sound !== false} onChange={set('sound')} /></Row>

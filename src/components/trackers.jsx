@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { fmtL, sleepHours } from '@shared/rules.js'
 import { play } from '../lib/sound'
 import { AnimatedNumber, Bar, Button, Chip, ProgressRing, Sheet, celebrate, haptic, useToast } from './ui'
+import FoodScan from './FoodScan'
 
 // ---------- Ficha base ----------
 function TrackTile({ emoji, color, title, value, sub, progress, done, onOpen, action, over }) {
@@ -173,15 +174,19 @@ export function ProteinTile({ dateKey }) {
     }
     updateDay(dateKey, (d) => {
       d.protein = (d.protein || 0) + f.g
-      d.proteinLog = [...(d.proteinLog || []), f.id].slice(-30)
+      d.proteinLog = [...(d.proteinLog || []), `${f.id}:${f.g}`].slice(-30)
     })
   }
   const undo = () =>
     updateDay(dateKey, (d) => {
-      const last = (d.proteinLog || []).pop()
-      const f = FOODS.find((x) => x.id === last) || { g: 5 }
-      d.protein = Math.max(0, (d.protein || 0) - f.g)
+      const [id, g] = String((d.proteinLog || []).pop() || '').split(':')
+      const grams = g ? Number(g) : FOODS.find((x) => x.id === id)?.g ?? 5
+      d.protein = Math.max(0, (d.protein || 0) - grams)
     })
+  const emojiOf = (entry) => {
+    const id = String(entry).split(':')[0]
+    return id === 'foto' ? '📸' : FOODS.find((f) => f.id === id)?.emoji || '➕'
+  }
   return (
     <>
       <TrackTile
@@ -204,7 +209,7 @@ export function ProteinTile({ dateKey }) {
           </ProgressRing>
           <div className="text-sm font-bold text-muted">
             <p>Toca lo que comiste. Repártela en 4–5 comidas.</p>
-            <div className="mt-1 flex flex-wrap gap-1 text-lg">{log.slice(-12).map((id, i) => <span key={i}>{FOODS.find((f) => f.id === id)?.emoji || '➕'}</span>)}</div>
+            <div className="mt-1 flex flex-wrap gap-1 text-lg">{log.slice(-12).map((entry, i) => <span key={i}>{emojiOf(entry)}</span>)}</div>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -216,6 +221,7 @@ export function ProteinTile({ dateKey }) {
             </motion.button>
           ))}
         </div>
+        <FoodScan onAdd={(g) => add({ id: 'foto', g })} />
         <div className="mt-3 grid grid-cols-3 gap-2 pb-3">
           <Button color="orange" small onClick={() => add({ id: 'mas5', g: 5 })}>+5 g</Button>
           <Button color="orange" small onClick={() => add({ id: 'mas10', g: 10 })}>+10 g</Button>

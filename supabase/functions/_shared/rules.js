@@ -164,9 +164,10 @@ export function dayRewards(day = {}, items) {
   const quiz = (day.quiz?.en === true ? 1 : 0) + (day.quiz?.ai === true ? 1 : 0)
   const diary = Object.values(day.tkdLog || {}).filter(Boolean).length
   const lessons = day.lessons || 0
+  const english = Math.min(3, day.english?.n || 0)
   return {
-    xp: done * 10 + (perfect ? 50 : 0) + quiz * 10 + diary * 10 + lessons * 15,
-    coins: done + (perfect ? 10 : 0) + quiz * 3 + diary * 3 + lessons * 5,
+    xp: done * 10 + (perfect ? 50 : 0) + quiz * 10 + diary * 10 + lessons * 15 + english * 10,
+    coins: done + (perfect ? 10 : 0) + quiz * 3 + diary * 3 + lessons * 5 + english * 3,
     perfect,
     done,
   }

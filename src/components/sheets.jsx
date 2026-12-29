@@ -10,6 +10,7 @@ import { play } from '../lib/sound'
 import Tiger from '../mascot/Tiger'
 import { useMascot } from '../mascot/useMascot'
 import { AnimatedNumber, Bar, Button, Check, Modal, Sheet, celebrate, haptic, useToast } from './ui'
+import EnglishPractice from './EnglishPractice'
 
 const speak = (text, lang) => {
   try {
@@ -299,6 +300,7 @@ export function DailyCardSheet({ open, onClose, dateKey }) {
         <p className="mt-1 font-bold">“{card.word.ex}”</p>
         <p className="text-sm font-semibold text-muted">{quiz.en != null ? card.word.exEs : '¿Qué significa? Responde para ver la traducción'}</p>
         <Quiz kind="en" q={card.word.quiz} />
+        <EnglishPractice dateKey={dateKey} word={card.word} />
       </div>
       <div className="mt-3 rounded-3xl bg-gradient-to-br from-[#EEE8FF] to-[#E8F6FF] p-4">
         <p className="text-xs font-black tracking-wider text-grape uppercase">Concepto de IA 🧠</p>

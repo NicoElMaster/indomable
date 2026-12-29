@@ -15,11 +15,12 @@ import ExerciseImage from '../components/ExerciseImage'
 import { Bar, Button, Check, HABIT_COLORS, HABIT_ICONS, ProgressRing, Tile, celebrate, haptic, useToast } from '../components/ui'
 import { LimitTile, NoFapTile, ProteinTile, SleepTile, StudyTile, WaterTile } from '../components/trackers'
 import { ClassDiarySheet, DailyCardSheet, JournalSheet, PerfectDay, SosSheet } from '../components/sheets'
+import Chat from './Chat'
 
 const ANCHOR = { water: 'water', protein: 'protein', studyAi: 'study', studyEn: 'study', workout: 'workout', nofap: 'nofap', social: 'limits', games: 'limits' }
 const scrollTo = (id) => document.getElementById(ANCHOR[id] || (id.startsWith('h:') ? 'habits' : id))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
-function MascotHero({ dateKey, items, plan }) {
+function MascotHero({ dateKey, items, plan, onChat }) {
   const { settings, today, stats, days } = useStore()
   const { belt, items: gear } = useMascot()
   const [cheer, setCheer] = useState(null)
@@ -66,6 +67,18 @@ function MascotHero({ dateKey, items, plan }) {
         </span>
       </div>
       <Bar value={done / items.length} color="#3FC46A" className="mt-1.5 h-4" />
+      <motion.button
+        whileTap={{ scale: 0.96 }}
+        onClick={() => {
+          haptic()
+          play('tap')
+          onChat()
+        }}
+        className="btn3d mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white py-2.5 text-sm font-black text-chung"
+        style={{ '--shade': '#E7E9F0' }}
+      >
+        💬 Pregúntale a Kihap
+      </motion.button>
     </motion.section>
   )
 }
@@ -249,6 +262,7 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
   const [journal, setJournal] = useState(false)
   const [card, setCard] = useState(false)
   const [perfect, setPerfect] = useState(false)
+  const [chat, setChat] = useState(false)
   useEffect(() => setViewKey(today), [today])
 
   const isToday = viewKey === today
@@ -279,7 +293,7 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
         </div>
       </div>
 
-      <MascotHero dateKey={viewKey} items={items} plan={plan} />
+      <MascotHero dateKey={viewKey} items={items} plan={plan} onChat={() => setChat(true)} />
 
       {needPhoto && (
         <Tile as="button" onClick={() => goTo('progress')} className="flex w-full items-center gap-3" style={{ background: '#FFF7E6', borderColor: '#FFE2A8' }}>
@@ -348,6 +362,7 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
       <JournalSheet open={journal} onClose={() => setJournal(false)} dateKey={viewKey} />
       <DailyCardSheet open={card} onClose={() => setCard(false)} dateKey={viewKey} />
       <PerfectDay open={perfect} onClose={() => setPerfect(false)} />
+      <AnimatePresence>{chat && <Chat onClose={() => setChat(false)} />}</AnimatePresence>
     </div>
   )
 }

@@ -17,6 +17,7 @@ import Dojang from './screens/Dojang'
 import Progress from './screens/Progress'
 import Profile from './screens/Profile'
 import Gallery from './screens/Gallery'
+import ErrorBoundary from './components/ErrorBoundary'
 
 const TABS = [
   { id: 'today', label: 'Hoy', icon: House, color: '#FF9F1C' },
@@ -86,7 +87,7 @@ function Shell() {
         <TopBar go={go} />
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
-            {screens[tab]}
+            <ErrorBoundary key={tab}>{screens[tab]}</ErrorBoundary>
           </motion.div>
         </AnimatePresence>
       </main>

@@ -10,6 +10,7 @@ import Tiger from '../mascot/Tiger'
 import { useMascot } from '../mascot/useMascot'
 import { AnimatedNumber, Bar, Button, Sheet, Tile, celebrate, haptic, useToast } from '../components/ui'
 import { WeeklySummary } from '../components/sheets'
+import CoachCard from '../components/CoachCard'
 
 const STREAKS = [
   { id: 'perfect', label: 'Indomable', emoji: '🔥', color: '#FF9F1C' },
@@ -380,6 +381,7 @@ export default function Progress() {
         <h1 className="text-2xl font-black">Progreso</h1>
       </header>
       <LevelCard />
+      <CoachCard />
       <Tile className="flex items-center gap-3" style={{ background: 'linear-gradient(135deg,#E3F5FF,#fff)' }}>
         <span className="text-4xl">🧊</span>
         <div className="flex-1">

@@ -9,6 +9,7 @@ Todo es **gratis** y **no necesitas dejar nada encendido**:
 | Los recordatorios | Supabase (función + reloj cada hora) | Te avisa lo que te falta aunque la app esté cerrada |
 | El widget | App mini de Android (Releases de GitHub) | Kihap y tu racha en la pantalla de inicio |
 | Las fotos | Supabase Storage (privado) | Tu físico mes a mes, solo tú las ves |
+| La IA | Supabase Edge Function + tu llave de Anthropic | Chat, foto del plato, inglés y coach semanal |
 
 > Lo único a tener en cuenta: si pasas **más de 7 días sin abrir la app**, Supabase pausa el proyecto gratis.
 > No se borra nada; entras a supabase.com y lo reactivas con un clic.
@@ -61,6 +62,25 @@ La app está en el repositorio **github.com/NicoElMaster/indomable**. Cada `git 
 4. Mantén presionada la pantalla de inicio → **Widgets → Indomable** y elige *Mi día* (4×2) o *Racha* (2×2).
 
 El widget se actualiza cada 30 minutos (el mínimo que permite Android) y con el botón ⟳. Muestra la cara de Kihap según tu día, tu racha y lo que te falta.
+
+## Parte E · Conectar la IA (Claude)
+
+La IA corre en tu Supabase con **tu** llave de Anthropic: nunca se guarda en la app ni en GitHub.
+
+1. Entra a **supabase.com** → proyecto `indomable` → **Edge Functions → Secrets**.
+2. **Add new secret**: nombre `ANTHROPIC_API_KEY`, valor tu llave de Anthropic (empieza por `sk-ant-`). Guarda.
+3. En la app: **Perfil → IA de Kihap** debe decir “✓ IA conectada”.
+
+Qué hace la IA:
+
+- **💬 Chat con Kihap** (botón en Hoy): conoce tu día, rachas, peso, rodilla, plan y torneos.
+- **📸 Foto del plato** (hoja de Proteína): estima la proteína y te deja sumarla con un toque.
+- **✍️ Práctica de inglés** (Tarjeta del día): corrige tu frase con la palabra del día. +10 XP (hasta 3 al día).
+- **🧠 Coach semanal** (Progreso): 3 ajustes concretos con tus números. Se genera solo el domingo en la noche y llega en la notificación del resumen.
+
+Modelo y costo: se usa **Claude Opus 5.5** (`claude-opus-5-5`, US$4 / US$20 por millón de tokens de entrada / salida). Aproximado: un mensaje de chat US$0,01–0,03; una foto US$0,03; una corrección de inglés US$0,01; el coach US$0,07. Con uso diario normal, unos **US$5–10 al mes**. Hay límites diarios (40 chats, 15 fotos, 10 inglés, 3 coach) para evitar sorpresas.
+
+Para gastar mucho menos (unas 40 veces menos), agrega otro secreto `AI_MODEL` con el valor `claude-haiku-5-5`. Es más simple, pero sirve para el día a día.
 
 ---
 

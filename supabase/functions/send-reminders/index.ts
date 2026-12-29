@@ -7,6 +7,8 @@ import { mergeSettings } from '../_shared/rules.js'
 import { zonedNow } from '../_shared/dates.js'
 import { buildMessage } from '../_shared/messages.js'
 import { buildSnapshot } from '../_shared/snapshot.js'
+import { hasAiKey } from '../_shared/ai-call.js'
+import { generateCoach } from '../_shared/ai-coach.js'
 
 const env = (k) => Deno.env.get(k) ?? ''
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
@@ -61,6 +63,16 @@ Deno.serve(async (req) => {
     await admin.from('widget_state').upsert({ user_id: prof.id, data: snap, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
     // 2) recordatorio push si toca
     const msg = buildMessage(settings, days, key, hour)
+    // 3) domingo en la noche: Kihap analiza la semana con IA (una vez por semana)
+    if (msg?.tag === 'weekly' && hasAiKey()) {
+      try {
+        const out = await generateCoach(admin, prof.id, settings, days, key, hour, { reuse: true })
+        if (out?.note?.titulo) msg.body = `🧠 Kihap: ${out.note.titulo}\n${msg.body}`
+        if (out?.usage) await admin.rpc('ai_bump', { p_user: prof.id, p_day: key, p_kind: 'coach_auto', p_in: out.usage.input, p_out: out.usage.output })
+      } catch (e) {
+        console.error('coach auto', e?.message)
+      }
+    }
     results.push({ hour, tag: msg?.tag ?? null, sent: msg ? await sendTo(prof.id, msg) : 0 })
   }
   return json({ ok: true, results })
