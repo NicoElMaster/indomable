@@ -1,7 +1,7 @@
 // Arma el recordatorio que se envía a cierta hora (o null si no toca enviar nada).
-import { dayItems, computeStats, fmtL } from './rules.js'
+import { dayItems, computeStats, fmtL, weekStats, mondayOf } from './rules.js'
 import { getWorkout } from './plan.js'
-import { diffDays, weekday } from './dates.js'
+import { addDays, diffDays, weekday } from './dates.js'
 import { quoteOfDay, randomQuote } from './quotes.js'
 
 const list = (arr) => arr.slice(0, 4).map((i) => i.short).join(' · ') + (arr.length > 4 ? ` y ${arr.length - 4} más` : '')
@@ -17,19 +17,35 @@ export function buildMessage(settings, days, key, hour) {
   const pending = dayItems(day, settings, key).filter((i) => !i.done)
   const streak = computeStats(days, settings, key).streaks.perfect.cur
   const started = key >= settings.challengeStart
+  const dow = weekday(key)
 
   if (isFirst) {
     const plan = getWorkout(key, settings)
     const q = quoteOfDay(key)
     const parts = []
     if (plan) parts.push(plan.kind === 'rest' ? '😴 Hoy toca descanso' : `🥋 Hoy: ${plan.short}`)
-    if (weekday(key) === 1) parts.push('⚖️ Es lunes: pésate en ayunas')
+    if (dow === 1) parts.push('⚖️ Es lunes: pésate en ayunas')
+    if (key.endsWith('-01')) parts.push('📸 Primer día del mes: toma tu foto de progreso')
     parts.push(`“${q.t}” — ${q.a}`)
     return {
       title: started ? `☀️ Día ${diffDays(settings.challengeStart, key) + 1} · racha ${streak} 🔥` : '☀️ A ganar el día',
       body: parts.join('\n'),
       pending: pending.length,
       tag: 'morning',
+    }
+  }
+
+  if (isLast && dow === 0) {
+    const mon = mondayOf(key)
+    const w = weekStats(days, settings, mon, key)
+    const prev = weekStats(days, settings, addDays(mon, -7), key)
+    const diff = Math.round((w.avg - prev.avg) * 100)
+    const trend = prev.days ? (diff >= 0 ? ` · ▲ ${diff}% vs la anterior` : ` · ▼ ${-diff}% vs la anterior`) : ''
+    return {
+      title: `📊 Tu semana: ${Math.round(w.avg * 100)}%`,
+      body: `${w.perfect} días perfectos · ${w.sessions} entrenos · ${(w.study / 60).toFixed(1)} h de estudio${trend}${pending.length ? `\nAntes de dormir: ${list(pending)}` : ''}`,
+      pending: pending.length,
+      tag: 'weekly',
     }
   }
 

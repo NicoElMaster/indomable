@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Indomable Widget</string>
+    <string name="widget_day">Indomable · Mi día</string>
+    <string name="widget_small">Indomable · Racha</string>
+    <string name="widget_day_desc">Kihap, tu racha y lo que te falta hoy</string>
+    <string name="widget_small_desc">Kihap y tu racha</string>
+    <string name="not_connected">Abre la app del widget y conéctala</string>
+</resources>

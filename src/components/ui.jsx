@@ -1,17 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useTransform } from 'motion/react'
 import confetti from 'canvas-confetti'
-import { BookOpen, Wind, HandHeart, Moon, Salad, PersonStanding, NotebookPen, Sparkles, X } from 'lucide-react'
+import { BookOpen, Wind, HandHeart, Moon, Salad, PersonStanding, NotebookPen, Sparkles, X, Star } from 'lucide-react'
+import { play } from '../lib/sound'
 
-export const HABIT_ICONS = {
-  read: BookOpen,
-  meditate: Wind,
-  pray: HandHeart,
-  sleep: Moon,
-  clean: Salad,
-  flex: PersonStanding,
-  gratitude: NotebookPen,
-  custom: Sparkles,
+export const HABIT_ICONS = { read: BookOpen, meditate: Wind, pray: HandHeart, sleep: Moon, clean: Salad, flex: PersonStanding, gratitude: NotebookPen, custom: Sparkles }
+export const HABIT_COLORS = { read: '#FF9F1C', meditate: '#22B8F0', pray: '#FF6FA5', sleep: '#7C6CF2', clean: '#3FC46A', flex: '#FF7A45', gratitude: '#C158DC', custom: '#F5B700' }
+
+// Colores principales con su "sombra" para botones 3D.
+export const COLORS = {
+  red: ['#FF4D4F', '#D93A3C'],
+  blue: ['#1FA2FF', '#1482D1'],
+  green: ['#3FC46A', '#2E9E53'],
+  orange: ['#FF9F1C', '#DB8200'],
+  purple: ['#9B6BFF', '#7A4FE0'],
+  gold: ['#FFC93C', '#DDA400'],
+  pink: ['#FF6FA5', '#DB4D84'],
+  aqua: ['#22B8F0', '#1494C7'],
 }
 
 export const haptic = (ms = 12) => {
@@ -23,46 +28,49 @@ export const haptic = (ms = 12) => {
 }
 
 export function celebrate(kind = 'small') {
-  const colors = ['#ff5a1f', '#ffb020', '#ef4444', '#3b82f6', '#ffffff']
+  const colors = ['#FF4D4F', '#1FA2FF', '#FFC93C', '#3FC46A', '#FF9F1C', '#9B6BFF']
   if (kind === 'big') {
-    const end = Date.now() + 1400
+    play('perfect')
+    const end = Date.now() + 1500
     ;(function frame() {
-      confetti({ particleCount: 5, angle: 60, spread: 70, origin: { x: 0, y: 0.75 }, colors })
-      confetti({ particleCount: 5, angle: 120, spread: 70, origin: { x: 1, y: 0.75 }, colors })
+      confetti({ particleCount: 6, angle: 60, spread: 70, origin: { x: 0, y: 0.75 }, colors })
+      confetti({ particleCount: 6, angle: 120, spread: 70, origin: { x: 1, y: 0.75 }, colors })
       if (Date.now() < end) requestAnimationFrame(frame)
     })()
   } else {
-    confetti({ particleCount: 60, spread: 70, startVelocity: 32, origin: { y: 0.7 }, colors, scalar: 0.9 })
+    play('goal')
+    confetti({ particleCount: 70, spread: 75, startVelocity: 34, origin: { y: 0.72 }, colors, scalar: 0.95 })
   }
 }
 
-export function Card({ className = '', children, ...rest }) {
+export function Tile({ className = '', children, as = 'section', ...rest }) {
+  const C = as === 'button' ? motion.button : motion.section
   return (
-    <motion.section
-      layout="position"
-      initial={{ opacity: 0, y: 14 }}
+    <C
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-      className={`glass rounded-3xl p-4 ${className}`}
+      transition={{ type: 'spring', stiffness: 280, damping: 26 }}
+      whileTap={as === 'button' ? { scale: 0.97 } : undefined}
+      className={`tile p-4 text-left ${className}`}
       {...rest}
     >
       {children}
-    </motion.section>
+    </C>
   )
 }
 
-export function CardHeader({ icon: Icon, color, title, right, subtitle }) {
+export function IconBubble({ icon: Icon, color, size = 40, emoji }) {
   return (
-    <div className="mb-3 flex items-center gap-3">
-      {Icon && (
-        <div className="grid size-9 shrink-0 place-items-center rounded-xl" style={{ background: `${color}22`, color }}>
-          <Icon size={18} strokeWidth={2.4} />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <h3 className="text-[15px] font-bold leading-tight">{title}</h3>
-        {subtitle && <p className="truncate text-xs text-white/50">{subtitle}</p>}
-      </div>
+    <div className="grid shrink-0 place-items-center rounded-2xl" style={{ width: size, height: size, background: `${color}1f`, color }}>
+      {emoji ? <span style={{ fontSize: size * 0.5 }}>{emoji}</span> : <Icon size={size * 0.48} strokeWidth={2.6} />}
+    </div>
+  )
+}
+
+export function SectionTitle({ children, right }) {
+  return (
+    <div className="mt-1 mb-2 flex items-center justify-between px-1">
+      <h2 className="text-lg font-black">{children}</h2>
       {right}
     </div>
   )
@@ -78,7 +86,7 @@ export function AnimatedNumber({ value, decimals = 0, className = '' }) {
   return <motion.span className={`tabular ${className}`}>{text}</motion.span>
 }
 
-export function ProgressRing({ value, size = 120, stroke = 10, from = '#ff2d55', to = '#ffb020', track = 'rgb(255 255 255 / 0.08)', children }) {
+export function ProgressRing({ value, size = 120, stroke = 10, color = '#FF9F1C', color2, track = '#EEF0F5', children }) {
   const id = useId()
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
@@ -88,8 +96,8 @@ export function ProgressRing({ value, size = 120, stroke = 10, from = '#ff2d55',
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={from} />
-            <stop offset="1" stopColor={to} />
+            <stop offset="0" stopColor={color} />
+            <stop offset="1" stopColor={color2 || color} />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
@@ -104,7 +112,7 @@ export function ProgressRing({ value, size = 120, stroke = 10, from = '#ff2d55',
           strokeDasharray={c}
           initial={{ strokeDashoffset: c }}
           animate={{ strokeDashoffset: c * (1 - v) }}
-          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center">{children}</div>
@@ -112,60 +120,58 @@ export function ProgressRing({ value, size = 120, stroke = 10, from = '#ff2d55',
   )
 }
 
-export function Bar({ value, color = '#ff5a1f', className = 'h-2', over }) {
+export function Bar({ value, color = '#FF9F1C', className = 'h-3', over, track = '#EEF0F5' }) {
   const v = Math.max(0, Math.min(1, value || 0))
   return (
-    <div className={`overflow-hidden rounded-full bg-white/8 ${className}`}>
+    <div className={`overflow-hidden rounded-full ${className}`} style={{ background: track }}>
       <motion.div
-        className="h-full rounded-full"
-        style={{ background: over ? '#ef4444' : color }}
+        className="relative h-full rounded-full"
+        style={{ background: over ? '#FF4D4F' : color }}
         initial={{ width: 0 }}
         animate={{ width: `${v * 100}%` }}
-        transition={{ type: 'spring', stiffness: 120, damping: 20 }}
-      />
+        transition={{ type: 'spring', stiffness: 110, damping: 20 }}
+      >
+        <span className="absolute inset-x-2 top-[3px] h-[30%] rounded-full bg-white/35" />
+      </motion.div>
     </div>
   )
 }
 
-export function Chip({ children, onClick, active, className = '', color }) {
+export function Chip({ children, onClick, color = '#8A8FA3', className = '', active }) {
   return (
     <motion.button
-      whileTap={{ scale: 0.92 }}
+      whileTap={{ scale: 0.9 }}
       onClick={(e) => {
+        e.stopPropagation()
         haptic()
+        play('tap')
         onClick?.(e)
       }}
-      className={`rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-        active ? 'bg-white text-ink-950' : 'bg-white/8 text-white/85 active:bg-white/15'
-      } ${className}`}
-      style={color && !active ? { background: `${color}1f`, color } : undefined}
+      className={`rounded-full px-3 py-1.5 text-[13px] font-extrabold ${className}`}
+      style={active ? { background: color, color: '#fff' } : { background: `${color}1c`, color }}
     >
       {children}
     </motion.button>
   )
 }
 
-export function Button({ children, onClick, variant = 'primary', className = '', disabled, type = 'button' }) {
-  const styles = {
-    primary: 'bg-gradient-to-r from-[#ff2d55] via-[#ff5a1f] to-[#ffb020] text-white shadow-[0_10px_30px_-10px_rgba(255,90,31,0.7)]',
-    blue: 'bg-gradient-to-r from-[#3b82f6] to-[#6366f1] text-white shadow-[0_10px_30px_-10px_rgba(59,130,246,0.7)]',
-    ghost: 'bg-white/8 text-white',
-    danger: 'bg-red-500/15 text-red-300',
-    done: 'bg-emerald-500/15 text-emerald-300',
-  }
+export function Button({ children, onClick, color = 'red', variant, className = '', disabled, type = 'button', small }) {
+  const ghost = variant === 'ghost'
+  const [bg, shade] = COLORS[color] || COLORS.red
   return (
-    <motion.button
+    <button
       type={type}
-      whileTap={disabled ? undefined : { scale: 0.96 }}
       disabled={disabled}
       onClick={(e) => {
         haptic()
+        play('tap')
         onClick?.(e)
       }}
-      className={`flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-40 ${styles[variant]} ${className}`}
+      className={`btn3d flex items-center justify-center gap-2 rounded-2xl font-black tracking-wide uppercase disabled:opacity-40 ${small ? 'px-3 py-2 text-xs' : 'px-4 py-3.5 text-sm'} ${className}`}
+      style={ghost ? { background: '#fff', color: '#4B4F63', border: '2px solid #E7E9F0', '--shade': '#E7E9F0' } : { background: bg, color: '#fff', '--shade': shade }}
     >
       {children}
-    </motion.button>
+    </button>
   )
 }
 
@@ -174,34 +180,31 @@ export function Switch({ checked, onChange }) {
     <button
       onClick={() => {
         haptic()
+        play('tap')
         onChange(!checked)
       }}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-[#ff5a1f]' : 'bg-white/15'}`}
+      className="relative h-7 w-12 shrink-0 rounded-full transition-colors"
+      style={{ background: checked ? '#3FC46A' : '#DADDE6' }}
     >
-      <motion.span
-        layout
-        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-        className="absolute top-1 size-5 rounded-full bg-white shadow"
-        style={{ left: checked ? 26 : 4 }}
-      />
+      <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="absolute top-1 size-5 rounded-full bg-white shadow" style={{ left: checked ? 26 : 4 }} />
     </button>
   )
 }
 
-export function Check({ done, color = '#34d399', size = 28 }) {
+export function Check({ done, color = '#3FC46A', size = 30 }) {
   return (
     <motion.div
-      animate={{ scale: done ? [1, 1.25, 1] : 1, backgroundColor: done ? color : 'rgba(255,255,255,0)' }}
+      animate={{ scale: done ? [1, 1.25, 1] : 1, backgroundColor: done ? color : '#ffffff' }}
       transition={{ duration: 0.35 }}
       className="grid shrink-0 place-items-center rounded-full border-2"
-      style={{ width: size, height: size, borderColor: done ? color : 'rgba(255,255,255,0.22)' }}
+      style={{ width: size, height: size, borderColor: done ? color : '#DADDE6' }}
     >
-      <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6}>
+      <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62}>
         <motion.path
           d="M5 12.5l4.5 4.5L19 7.5"
           fill="none"
-          stroke="#08080d"
-          strokeWidth="3.2"
+          stroke="#fff"
+          strokeWidth="3.4"
           strokeLinecap="round"
           strokeLinejoin="round"
           initial={false}
@@ -213,7 +216,71 @@ export function Check({ done, color = '#34d399', size = 28 }) {
   )
 }
 
-export function Sheet({ open, onClose, title, children, tone = 'default' }) {
+export function Stars({ value = 0, max = 3, onChange, size = 20 }) {
+  return (
+    <div className="flex gap-0.5">
+      {Array.from({ length: max }).map((_, i) => (
+        <motion.button
+          key={i}
+          whileTap={{ scale: 0.8 }}
+          onClick={(e) => {
+            e.stopPropagation()
+            haptic()
+            play(i + 1 > value ? 'coin' : 'tap')
+            onChange?.(value === i + 1 ? i : i + 1)
+          }}
+        >
+          <Star size={size} fill={i < value ? '#FFC93C' : 'none'} stroke={i < value ? '#E0A800' : '#C9CDD8'} strokeWidth={2.2} />
+        </motion.button>
+      ))}
+    </div>
+  )
+}
+
+export function Segmented({ options, value, onChange }) {
+  return (
+    <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-[#EEF0F5] p-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          onClick={() => {
+            haptic()
+            play('tap')
+            onChange(o.id)
+          }}
+          className="relative flex-1 shrink-0 rounded-xl px-3 py-2 text-[13px] font-extrabold whitespace-nowrap"
+          style={{ color: value === o.id ? '#2B2D42' : '#8A8FA3' }}
+        >
+          {value === o.id && <motion.span layoutId={`seg-${options.map((x) => x.id).join('')}`} className="absolute inset-0 rounded-xl bg-white shadow-sm" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Stepper({ value, onChange, step = 1, min = 0, max = 999, unit = '', format }) {
+  const set = (v) => {
+    haptic()
+    play('tap')
+    onChange(Math.round(Math.min(max, Math.max(min, v)) * 100) / 100)
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <button onClick={() => set(value - step)} className="grid size-9 place-items-center rounded-xl border-2 border-line bg-white text-lg font-black">
+        −
+      </button>
+      <span className="tabular min-w-16 text-center text-base font-black">
+        {format ? format(value) : value.toLocaleString('es-CO')} {unit}
+      </span>
+      <button onClick={() => set(value + step)} className="grid size-9 place-items-center rounded-xl border-2 border-line bg-white text-lg font-black">
+        +
+      </button>
+    </div>
+  )
+}
+
+export function Sheet({ open, onClose, title, children, tone }) {
   const controls = useDragControls()
   useEffect(() => {
     if (!open) return
@@ -227,7 +294,7 @@ export function Sheet({ open, onClose, title, children, tone = 'default' }) {
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+          <div className="absolute inset-0 bg-[#1d1f33]/45 backdrop-blur-[2px]" onClick={onClose} />
           <motion.div
             drag="y"
             dragControls={controls}
@@ -238,20 +305,41 @@ export function Sheet({ open, onClose, title, children, tone = 'default' }) {
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            className={`pb-safe relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border-t border-white/10 px-5 pt-3 ${
-              tone === 'sos' ? 'bg-gradient-to-b from-[#1a1036] to-ink-950' : 'bg-ink-900'
-            }`}
+            transition={{ type: 'spring', stiffness: 330, damping: 34 }}
+            className="pb-safe relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[30px] px-5 pt-3"
+            style={{ background: tone === 'sos' ? 'linear-gradient(180deg,#EFE8FF,#FFFFFF 40%)' : '#FFFFFF' }}
           >
             <div className="touch-none" onPointerDown={(e) => controls.start(e)}>
-              <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/20" />
+              <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[#DADDE6]" />
             </div>
-            <div className="mb-4 flex touch-none items-center justify-between" onPointerDown={(e) => controls.start(e)}>
-              <h2 className="text-lg font-extrabold">{title}</h2>
-              <button onClick={onClose} className="grid size-8 place-items-center rounded-full bg-white/10">
-                <X size={16} />
+            <div className="mb-4 flex touch-none items-center justify-between gap-3" onPointerDown={(e) => controls.start(e)}>
+              <h2 className="text-xl font-black">{title}</h2>
+              <button onClick={onClose} className="grid size-9 shrink-0 place-items-center rounded-full bg-[#F0F1F6]">
+                <X size={18} strokeWidth={3} />
               </button>
             </div>
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Ventana centrada para celebraciones. */
+export function Modal({ open, onClose, children }) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="fixed inset-0 z-[55] grid place-items-center bg-[#1d1f33]/55 p-6 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+          <motion.div
+            initial={{ scale: 0.7, y: 40 }}
+            animate={{ scale: 1, y: 0 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 230, damping: 18 }}
+            className="w-full max-w-sm rounded-[32px] bg-white p-6 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             {children}
           </motion.div>
         </motion.div>
@@ -275,7 +363,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 pt-safe">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[70] flex flex-col items-center gap-2 pt-safe">
         <AnimatePresence>
           {items.map((t) => (
             <motion.div
@@ -284,7 +372,7 @@ export function ToastProvider({ children }) {
               initial={{ opacity: 0, y: -30, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.9 }}
-              className="glass flex items-center gap-2 rounded-full bg-ink-800/90 px-4 py-2 text-sm font-semibold"
+              className="flex items-center gap-2 rounded-full border-2 border-line bg-white px-4 py-2 text-sm font-extrabold shadow-lg"
             >
               <span>{t.emoji}</span>
               {t.text}

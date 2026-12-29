@@ -1,187 +1,352 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Quote, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { dayItems } from '@shared/rules.js'
 import { addDays, diffDays, longDate, shortDate } from '@shared/dates.js'
-import { quoteOfDay, randomQuote } from '@shared/quotes.js'
-import { AnimatedNumber, ProgressRing, haptic } from '../components/ui'
-import Flame from '../components/Flame'
-import { HabitsCard, NoFapCard, SocialCard, StudyCard, WaterCard, WorkoutCard } from '../components/cards'
-import { JournalSheet, PerfectDay, SosSheet } from '../components/sheets'
+import { getWorkout, FOCUS } from '@shared/plan.js'
+import { mascotState, brokeYesterday } from '@shared/snapshot.js'
+import { randomQuote } from '@shared/quotes.js'
+import { dailyCard } from '../data/daily'
+import { play } from '../lib/sound'
+import Tiger from '../mascot/Tiger'
+import { useMascot } from '../mascot/useMascot'
+import ExerciseImage from '../components/ExerciseImage'
+import { Bar, Button, Check, HABIT_COLORS, HABIT_ICONS, ProgressRing, Tile, celebrate, haptic, useToast } from '../components/ui'
+import { LimitTile, NoFapTile, ProteinTile, SleepTile, StudyTile, WaterTile } from '../components/trackers'
+import { ClassDiarySheet, DailyCardSheet, JournalSheet, PerfectDay, SosSheet } from '../components/sheets'
 
-const ANCHOR = { water: 'water', studyAi: 'study', studyEn: 'study', workout: 'workout', nofap: 'nofap', social: 'social' }
+const ANCHOR = { water: 'water', protein: 'protein', studyAi: 'study', studyEn: 'study', workout: 'workout', nofap: 'nofap', social: 'limits', games: 'limits' }
 const scrollTo = (id) => document.getElementById(ANCHOR[id] || (id.startsWith('h:') ? 'habits' : id))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
-function greeting() {
-  const h = new Date().getHours()
-  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
-}
-
-export function BeltChip() {
-  const { stats } = useStore()
-  const b = stats.belt
+function MascotHero({ dateKey, items, plan }) {
+  const { settings, today, stats, days } = useStore()
+  const { belt, items: gear } = useMascot()
+  const [cheer, setCheer] = useState(null)
+  const done = items.filter((i) => i.done).length
+  const hour = new Date().getHours()
+  const state = useMemo(
+    () => mascotState({ items, hour: dateKey === today ? hour : 23, plan, brokeYesterday: dateKey === today && brokeYesterday(stats, days, settings, today) }),
+    [items, hour, plan, dateKey, today, stats, days, settings],
+  )
+  const started = today >= settings.challengeStart
+  const dayLabel = started ? `Día ${diffDays(settings.challengeStart, today) + 1} de 365` : `Faltan ${diffDays(today, settings.challengeStart)} días para el reto`
+  const tap = () => {
+    haptic(20)
+    play('whoosh')
+    const q = randomQuote()
+    setCheer(q)
+    setTimeout(() => setCheer(null), 4500)
+  }
   return (
-    <div className="glass flex items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5">
-      <span className="relative h-4 w-7 overflow-hidden rounded-[5px]" style={{ background: b.color }}>
-        {b.stripe && <span className="absolute inset-y-0 right-1 w-1" style={{ background: b.stripe }} />}
-      </span>
-      <span className="text-xs font-bold">
-        <AnimatedNumber value={stats.xp} /> XP
-      </span>
-    </div>
+    <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="tile relative overflow-hidden p-4" style={{ background: 'linear-gradient(160deg,#FFF3E2 0%,#FFFFFF 45%,#E9F6FF 100%)' }}>
+      <div className="flex items-end gap-2">
+        <motion.button whileTap={{ scale: 0.92 }} onClick={tap} className="-mb-1 shrink-0">
+          <Tiger mood={cheer ? 'celebrate' : state.mood} size={112} belt={belt} items={gear} />
+        </motion.button>
+        <div className="relative mb-6 flex-1">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={cheer?.t || state.msg}
+              initial={{ opacity: 0, scale: 0.85, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="relative rounded-3xl border-2 border-line bg-white px-4 py-3 text-[15px] leading-snug font-extrabold shadow-sm"
+            >
+              {cheer ? `“${cheer.t}”` : state.msg}
+              <span className="absolute top-1/2 -left-[9px] size-4 -translate-y-1/2 rotate-45 border-b-2 border-l-2 border-line bg-white" />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-between text-sm font-extrabold">
+        <span className="text-muted">{dayLabel}</span>
+        <span>
+          {done}/{items.length} hoy
+        </span>
+      </div>
+      <Bar value={done / items.length} color="#3FC46A" className="mt-1.5 h-4" />
+    </motion.section>
   )
 }
 
-export default function Today({ onOpenPlan }) {
-  const { settings, days, today, stats, updateDay } = useStore()
+function WorkoutHero({ dateKey, plan, onOpenPlan, onStart }) {
+  const { days } = useStore()
+  const { belt, items } = useMascot()
+  const [diary, setDiary] = useState(null)
+  const w = days[dateKey]?.workout || {}
+  if (!plan) {
+    return (
+      <Tile id="workout" className="flex items-center gap-3">
+        <Tiger mood="kick" size={74} belt={belt} items={items} />
+        <div className="flex-1">
+          <p className="text-xs font-black tracking-wider text-muted uppercase">Entreno</p>
+          <p className="text-lg leading-tight font-black">Pre-temporada desde el 1 de enero</p>
+          <button onClick={() => onOpenPlan('2027-01-01')} className="mt-1 text-sm font-black text-chung">Ver el plan →</button>
+        </div>
+      </Tile>
+    )
+  }
+  if (plan.kind === 'rest') {
+    return (
+      <Tile id="workout" className="flex items-center gap-3">
+        <Tiger mood="sleep" size={74} belt={belt} items={items} />
+        <div>
+          <p className="text-xs font-black tracking-wider text-muted uppercase">Hoy</p>
+          <p className="text-lg font-black">Descanso 😴</p>
+          <p className="text-sm font-bold text-muted">Recupera, estira y duerme bien</p>
+        </div>
+      </Tile>
+    )
+  }
+  if (plan.kind === 'tkd') {
+    return (
+      <Tile id="workout">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="text-2xl">🥋</span>
+          <p className="flex-1 text-lg font-black">Taekwondo · doble sesión</p>
+          {w.checks?.am && w.checks?.pm && <span className="rounded-full bg-[#E6F8EC] px-2.5 py-1 text-xs font-black text-jade">✓ Listo</span>}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ['am', '☀️', 'Mañana'],
+            ['pm', '🌙', 'Tarde'],
+          ].map(([s, e, l]) => {
+            const ok = !!w.checks?.[s]
+            return (
+              <motion.button
+                key={s}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setDiary(s)}
+                className="flex flex-col items-center rounded-3xl border-2 border-b-4 py-3"
+                style={{ borderColor: ok ? '#3FC46A' : '#E7E9F0', background: ok ? '#EFFBF2' : '#fff' }}
+              >
+                <span className="text-3xl">{e}</span>
+                <span className="font-black">{l}</span>
+                <span className="text-xs font-bold text-muted">{ok ? `${days[dateKey]?.tkdLog?.[s] ? '📓 ' : ''}Hecho ✓` : 'Toca al terminar'}</span>
+              </motion.button>
+            )
+          })}
+        </div>
+        <button onClick={() => onOpenPlan(dateKey)} className="mt-3 w-full text-center text-sm font-black text-chung">Rodilla y estiramientos →</button>
+        <ClassDiarySheet open={!!diary} session={diary} dateKey={dateKey} onClose={() => setDiary(null)} />
+      </Tile>
+    )
+  }
+  const first = plan.blocks.flatMap((b) => b.items).find((x) => x.info?.img && x.info?.kind !== 'cardio') || plan.blocks[0].items[0]
+  const setsDone = Object.values(w.sets || {}).reduce((a, b) => a + b, 0)
+  const done = !!w.done
+  return (
+    <Tile id="workout" className="overflow-hidden p-0">
+      <div className="relative">
+        <ExerciseImage info={first.info} size="100%" rounded="rounded-none" className="h-36 w-full" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div className="absolute right-4 bottom-3 left-4 text-white">
+          <p className="text-xs font-black tracking-wider uppercase opacity-80">Entreno de hoy · {plan.mins} min</p>
+          <p className="text-2xl leading-tight font-black">{plan.title}</p>
+        </div>
+        {done && <span className="absolute top-3 right-3 rounded-full bg-jade px-3 py-1 text-xs font-black text-white">✓ Completado</span>}
+      </div>
+      <div className="p-4">
+        <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto">
+          {plan.focus.map((f) => (
+            <span key={f} className="shrink-0 rounded-full bg-paper px-2.5 py-1 text-xs font-extrabold">{FOCUS[f]}</span>
+          ))}
+        </div>
+        <div className="mb-3 flex items-center gap-2 text-xs font-extrabold text-muted">
+          <Bar value={setsDone / plan.totalSets} color="#FF4D4F" className="h-2.5 flex-1" />
+          {setsDone}/{plan.totalSets} series
+        </div>
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <Button color={done ? 'green' : 'red'} onClick={() => onStart(dateKey)}>
+            <Play size={16} fill="currentColor" /> {done ? 'Repetir' : setsDone ? 'Continuar' : 'Empezar'}
+          </Button>
+          <Button variant="ghost" onClick={() => onOpenPlan(dateKey)}>Ver</Button>
+        </div>
+      </div>
+    </Tile>
+  )
+}
+
+function HabitsGrid({ dateKey, onJournal }) {
+  const { days, settings, updateDay } = useStore()
+  const toast = useToast()
+  const day = days[dateKey] || {}
+  const habits = settings.habits.filter((h) => h.active)
+  const items = dayItems(day, settings, dateKey)
+  const isDone = (h) => items.find((i) => i.id === `h:${h.id}`)?.done
+  const n = habits.filter(isDone).length
+  const toggle = (h) => {
+    if (h.id === 'sleep' && day.sleep) return toast('Se marca con tu registro de sueño', '🌙')
+    if (h.id === 'gratitude' && !isDone(h)) return onJournal()
+    const next = !day.habits?.[h.id]
+    updateDay(dateKey, (d) => {
+      d.habits = { ...(d.habits || {}), [h.id]: next }
+    })
+    if (next) {
+      play('check')
+      if (n + 1 === habits.length) celebrate()
+      else toast(`${h.short || h.name} ✓ +10 XP`, '✨')
+    }
+  }
+  return (
+    <Tile id="habits">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-lg font-black">Hábitos</h3>
+        <ProgressRing value={n / habits.length} size={40} stroke={5} color="#3FC46A">
+          <span className="text-[11px] font-black">{n}/{habits.length}</span>
+        </ProgressRing>
+      </div>
+      <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+        {habits.map((h) => {
+          const Icon = HABIT_ICONS[h.icon] || HABIT_ICONS.custom
+          const color = HABIT_COLORS[h.icon] || HABIT_COLORS.custom
+          const ok = isDone(h)
+          return (
+            <motion.button key={h.id} whileTap={{ scale: 0.88 }} onClick={() => { haptic(); toggle(h) }} className="flex flex-col items-center gap-1">
+              <motion.div
+                animate={{ backgroundColor: ok ? color : '#F0F1F6', scale: ok ? [1, 1.15, 1] : 1 }}
+                transition={{ duration: 0.35 }}
+                className="relative grid size-14 place-items-center rounded-full"
+                style={{ boxShadow: ok ? `0 4px 0 ${color}99` : '0 4px 0 #DADDE6' }}
+              >
+                <Icon size={24} strokeWidth={2.6} color={ok ? '#fff' : color} />
+                {ok && <span className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border-2 border-white bg-jade text-[10px] font-black text-white">✓</span>}
+              </motion.div>
+              <span className="text-center text-[11px] leading-tight font-extrabold">{h.short || h.name}</span>
+            </motion.button>
+          )
+        })}
+      </div>
+    </Tile>
+  )
+}
+
+function DailyCardTile({ dateKey, onOpen }) {
+  const { days } = useStore()
+  const card = useMemo(() => dailyCard(dateKey), [dateKey])
+  const q = days[dateKey]?.quiz || {}
+  const n = (q.en != null) + (q.ai != null)
+  return (
+    <Tile as="button" onClick={onOpen} className="w-full" style={{ background: 'linear-gradient(135deg,#FFF0F6,#F1ECFF)' }}>
+      <div className="flex items-center gap-3">
+        <span className="text-4xl">✨</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-black tracking-wider text-grape uppercase">Tarjeta del día · bonus</p>
+          <p className="truncate text-lg font-black">🇺🇸 {card.word.w} · 🧠 {card.concept.t}</p>
+          <p className="text-xs font-bold text-muted">{n === 2 ? '¡Completada!' : `Mini-quiz · ${n}/2 · +20 XP`}</p>
+        </div>
+        <Check done={n === 2} color="#9B6BFF" />
+      </div>
+    </Tile>
+  )
+}
+
+export default function Today({ onOpenPlan, onStart, goTo }) {
+  const { settings, days, today, updateDay } = useStore()
   const [viewKey, setViewKey] = useState(today)
   const [sos, setSos] = useState(false)
   const [journal, setJournal] = useState(false)
+  const [card, setCard] = useState(false)
   const [perfect, setPerfect] = useState(false)
-  const [quote, setQuote] = useState(null)
   useEffect(() => setViewKey(today), [today])
 
   const isToday = viewKey === today
   const day = days[viewKey] || {}
   const items = dayItems(day, settings, viewKey)
-  const done = items.filter((i) => i.done).length
-  const score = done / items.length
   const pending = items.filter((i) => !i.done)
+  const plan = getWorkout(viewKey, settings)
 
   useEffect(() => {
-    if (isToday && score === 1 && !day._celebrated) {
+    if (isToday && !pending.length && !day._celebrated) {
       setPerfect(true)
       updateDay(today, (d) => {
         d._celebrated = true
       })
     }
-  }, [score, isToday, day._celebrated, today, updateDay])
+  }, [pending.length, isToday, day._celebrated, today, updateDay])
 
-  const started = today >= settings.challengeStart
-  const challengeLabel = started
-    ? `Día ${diffDays(settings.challengeStart, today) + 1} de 365`
-    : `Faltan ${diffDays(today, settings.challengeStart)} días para el reto`
-  const q = quote || quoteOfDay(viewKey)
+  const month = today.slice(0, 7)
+  const needPhoto = today >= settings.challengeStart && Number(today.slice(8)) <= 5 && !settings.photos.some((p) => p.month === month)
   const dateLabel = isToday ? 'Hoy' : viewKey === addDays(today, -1) ? 'Ayer' : shortDate(viewKey)
-  const streak = stats.streaks.perfect
 
   return (
     <div className="space-y-4">
-      {/* Encabezado */}
-      <header className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-white/50">{longDate(today)}</p>
-          <h1 className="text-2xl font-extrabold">
-            {greeting()}
-            {settings.name ? `, ${settings.name}` : ''}
-          </h1>
-        </div>
-        <BeltChip />
-      </header>
-
-      {/* Racha */}
-      <motion.section
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="relative overflow-hidden rounded-[28px] border border-white/8 bg-gradient-to-br from-[#3a0d16] via-ink-900 to-[#0d1a3a] p-5"
-      >
-        <div className="pointer-events-none absolute -top-20 -left-16 size-56 rounded-full bg-orange-500/25 blur-3xl" />
-        <div className="relative flex items-center gap-4">
-          <ProgressRing value={score} size={118} stroke={9}>
-            <Flame size={64} lit={streak.cur > 0 || score > 0} level={0.5 + score / 2} />
-          </ProgressRing>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-[0.2em] text-orange-200/70 uppercase">Racha indomable</p>
-            <p className="text-5xl leading-none font-extrabold">
-              <AnimatedNumber value={streak.cur} />
-              <span className="ml-1 text-lg font-bold text-white/60">{streak.cur === 1 ? 'día' : 'días'}</span>
-            </p>
-            <p className="mt-1.5 text-sm text-white/65">{challengeLabel}</p>
-            <p className="text-xs text-white/45">
-              Hoy {Math.round(score * 100)}% · Récord {streak.best}
-            </p>
-          </div>
-        </div>
-      </motion.section>
-
-      {/* Frase */}
-      <motion.button
-        whileTap={{ scale: 0.98 }}
-        onClick={() => {
-          haptic()
-          setQuote(randomQuote())
-        }}
-        className="glass relative w-full rounded-3xl p-4 text-left"
-      >
-        <Quote size={18} className="mb-1 text-orange-300/70" />
-        <AnimatePresence mode="wait">
-          <motion.div key={q.t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-            <p className="text-[15px] leading-relaxed font-medium">{q.t}</p>
-            <p className="mt-1.5 text-xs text-white/45">— {q.a}</p>
-          </motion.div>
-        </AnimatePresence>
-        <RefreshCw size={13} className="absolute top-4 right-4 text-white/25" />
-      </motion.button>
-
-      {/* Selector de día */}
       <div className="flex items-center justify-between">
-        <button onClick={() => setViewKey(addDays(viewKey, -1))} className="grid size-9 place-items-center rounded-full bg-white/6">
-          <ChevronLeft size={18} />
+        <div>
+          <p className="text-sm font-bold text-muted">{longDate(today)}</p>
+          <h1 className="text-2xl font-black">{settings.name ? `¡Hola, ${settings.name}!` : '¡Hola, campeón!'}</h1>
+        </div>
+      </div>
+
+      <MascotHero dateKey={viewKey} items={items} plan={plan} />
+
+      {needPhoto && (
+        <Tile as="button" onClick={() => goTo('progress')} className="flex w-full items-center gap-3" style={{ background: '#FFF7E6', borderColor: '#FFE2A8' }}>
+          <span className="text-3xl">📸</span>
+          <div className="flex-1">
+            <p className="font-black">Foto del mes</p>
+            <p className="text-sm font-bold text-muted">Tómala hoy para ver tu cambio físico</p>
+          </div>
+          <ChevronRight className="text-muted" />
+        </Tile>
+      )}
+
+      <div className="flex items-center justify-between px-1">
+        <button onClick={() => setViewKey(addDays(viewKey, -1))} className="grid size-9 place-items-center rounded-full border-2 border-line bg-white">
+          <ChevronLeft size={18} strokeWidth={3} />
         </button>
         <div className="text-center">
-          <p className="font-bold">{dateLabel}</p>
+          <p className="font-black">{dateLabel}</p>
           {!isToday && (
-            <button className="text-xs text-orange-300" onClick={() => setViewKey(today)}>
-              Volver a hoy
-            </button>
+            <button className="text-xs font-black text-chung" onClick={() => setViewKey(today)}>Volver a hoy</button>
           )}
         </div>
-        <button disabled={isToday} onClick={() => setViewKey(addDays(viewKey, 1))} className="grid size-9 place-items-center rounded-full bg-white/6 disabled:opacity-20">
-          <ChevronRight size={18} />
+        <button disabled={isToday} onClick={() => setViewKey(addDays(viewKey, 1))} className="grid size-9 place-items-center rounded-full border-2 border-line bg-white disabled:opacity-30">
+          <ChevronRight size={18} strokeWidth={3} />
         </button>
       </div>
 
-      {/* Lo que falta */}
-      <section className="glass rounded-3xl p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-[15px] font-bold">{isToday ? 'Te falta hoy' : 'Quedó pendiente'}</h3>
-          <span className="tabular text-sm text-white/50">
-            {done}/{items.length}
-          </span>
+      {pending.length > 0 && (
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+          <span className="shrink-0 self-center text-xs font-black text-muted uppercase">Falta:</span>
+          <AnimatePresence>
+            {pending.map((p) => (
+              <motion.button
+                key={p.id}
+                layout
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.5 }}
+                onClick={() => scrollTo(p.id)}
+                className="shrink-0 rounded-full border-2 border-line bg-white px-3 py-1.5 text-[13px] font-extrabold"
+              >
+                {p.short}
+              </motion.button>
+            ))}
+          </AnimatePresence>
         </div>
-        {pending.length ? (
-          <div className="flex flex-wrap gap-2">
-            <AnimatePresence>
-              {pending.map((p) => (
-                <motion.button
-                  key={p.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.6 }}
-                  onClick={() => scrollTo(p.id)}
-                  className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${p.checkin ? 'bg-violet-500/15 text-violet-200' : 'bg-white/8 text-white/85'}`}
-                >
-                  {p.short}
-                </motion.button>
-              ))}
-            </AnimatePresence>
-          </div>
-        ) : (
-          <p className="text-sm font-semibold text-emerald-300">Todo cumplido. Día perfecto 🔥</p>
-        )}
-      </section>
+      )}
 
-      <WorkoutCard dateKey={viewKey} onOpenPlan={onOpenPlan} />
-      <WaterCard dateKey={viewKey} />
-      <StudyCard dateKey={viewKey} />
-      <NoFapCard dateKey={viewKey} onSos={() => setSos(true)} />
-      <HabitsCard dateKey={viewKey} onJournal={() => setJournal(true)} />
-      <SocialCard dateKey={viewKey} />
+      <WorkoutHero dateKey={viewKey} plan={plan} onOpenPlan={onOpenPlan} onStart={onStart} />
+
+      <div className="grid grid-cols-2 gap-3">
+        <div id="water"><WaterTile dateKey={viewKey} /></div>
+        <div id="protein"><ProteinTile dateKey={viewKey} /></div>
+        <div id="study"><StudyTile dateKey={viewKey} subject="studyAi" /></div>
+        <StudyTile dateKey={viewKey} subject="studyEn" />
+        <SleepTile dateKey={viewKey} />
+        <div id="nofap"><NoFapTile dateKey={viewKey} onSos={() => setSos(true)} /></div>
+        <div id="limits"><LimitTile dateKey={viewKey} kind="social" /></div>
+        <LimitTile dateKey={viewKey} kind="games" />
+      </div>
+
+      <HabitsGrid dateKey={viewKey} onJournal={() => setJournal(true)} />
+      <DailyCardTile dateKey={viewKey} onOpen={() => setCard(true)} />
 
       <SosSheet open={sos} onClose={() => setSos(false)} />
       <JournalSheet open={journal} onClose={() => setJournal(false)} dateKey={viewKey} />
+      <DailyCardSheet open={card} onClose={() => setCard(false)} dateKey={viewKey} />
       <PerfectDay open={perfect} onClose={() => setPerfect(false)} />
     </div>
   )

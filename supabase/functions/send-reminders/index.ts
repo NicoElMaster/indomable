@@ -1,11 +1,12 @@
 // @ts-nocheck
-// Envía los recordatorios push. Lo llama pg_cron cada hora (con x-cron-secret)
-// o la app con { test: true } para probar.
+// Cada hora (pg_cron): actualiza el resumen del widget y envía los recordatorios push.
+// Con { test: true } y la sesión del usuario: notificación de prueba.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { mergeSettings } from '../_shared/rules.js'
 import { zonedNow } from '../_shared/dates.js'
 import { buildMessage } from '../_shared/messages.js'
+import { buildSnapshot } from '../_shared/snapshot.js'
 
 const env = (k) => Deno.env.get(k) ?? ''
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
@@ -40,24 +41,27 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
     const { data, error } = await admin.auth.getUser(jwt)
     if (error || !data?.user) return json({ error: 'unauthorized' }, 401)
-    const sent = await sendTo(data.user.id, { title: '🔥 Indomable', body: 'Los recordatorios desde la nube funcionan. ¡A por todas!', tag: 'test' })
+    const sent = await sendTo(data.user.id, { title: '🐯 Kihap dice: ¡funciona!', body: 'Los recordatorios desde la nube están listos. ¡A por todas!', tag: 'test' })
     return json({ sent })
   }
 
   const secret = env('CRON_SECRET')
   if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'unauthorized' }, 401)
 
-  const { data: subs, error } = await admin.from('push_subscriptions').select('user_id')
+  const { data: profiles, error } = await admin.from('profiles').select('id, data')
   if (error) return json({ error: error.message }, 500)
   const results = []
-  for (const userId of [...new Set(subs.map((s) => s.user_id))]) {
-    const { data: prof } = await admin.from('profiles').select('data').eq('id', userId).maybeSingle()
-    const settings = mergeSettings(prof?.data || {})
+  for (const prof of profiles || []) {
+    const settings = mergeSettings(prof.data || {})
     const { key, hour } = zonedNow(settings.timezone || 'America/Bogota')
-    const { data: rows } = await admin.from('days').select('date, data').eq('user_id', userId).limit(5000)
+    const { data: rows } = await admin.from('days').select('date, data').eq('user_id', prof.id).limit(5000)
     const days = Object.fromEntries((rows || []).map((r) => [r.date, r.data]))
+    // 1) resumen para el widget
+    const snap = buildSnapshot(days, settings, key, hour)
+    await admin.from('widget_state').upsert({ user_id: prof.id, data: snap, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    // 2) recordatorio push si toca
     const msg = buildMessage(settings, days, key, hour)
-    results.push({ hour, tag: msg?.tag ?? null, sent: msg ? await sendTo(userId, msg) : 0 })
+    results.push({ hour, tag: msg?.tag ?? null, sent: msg ? await sendTo(prof.id, msg) : 0 })
   }
   return json({ ok: true, results })
 })

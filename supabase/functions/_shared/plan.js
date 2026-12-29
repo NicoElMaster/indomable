@@ -1,189 +1,252 @@
-// Plan de pre-temporada (1–11 de enero de 2027) pensado para:
-// - Volver a tomar forma tras más de un mes sin entrenar.
-// - Cuidar el tendón rotuliano: isométricos, fuerza lenta, cardio de bajo impacto.
-// - Preparar el cuerpo para taekwondo (cadera, core, piernas, resistencia).
+// Plan de entreno: pre-temporada (1–11 ene 2027) y temporada de taekwondo.
+// Cuida el tendón rotuliano: isométricos, fuerza lenta y cardio sin impacto.
 import { weekday } from './dates.js'
 
-const ISO_PARED = { name: 'Isométrico en pared (sentadilla a ~60°)', dose: '5 × 30–45 s · 1–2 min descanso', note: 'Calma el dolor del tendón. Dolor permitido ≤ 3/10.' }
-const ISO_MAQUINA = { name: 'Isométrico en extensión de cuádriceps (máquina)', dose: '5 × 45 s · peso exigente pero sin dolor > 3/10' }
-const MOV_CADERA = { name: 'Movilidad de cadera: 90/90, mariposa, flexor de cadera', dose: '8–10 min' }
-const ESTIRAR = { name: 'Estiramiento final (cuádriceps, isquios, aductores, glúteo)', dose: '8–10 min' }
+// Catálogo de ejercicios. img = archivo en /ex (2 cuadros), frames = cuadros a mostrar.
+export const EX = {
+  walk: { name: 'Caminata rápida', img: 'walk', tip: 'Ritmo en el que hablas con esfuerzo', kind: 'cardio' },
+  bike: { name: 'Bici estática', img: 'bike', tip: 'Cadencia 80–90 rpm, resistencia media', kind: 'cardio' },
+  elliptical: { name: 'Elíptica', img: 'elliptical', tip: 'Cero impacto: ideal para la rodilla', kind: 'cardio' },
+  row: { name: 'Remo en máquina', img: 'row', tip: 'Primero piernas, luego jala con la espalda', kind: 'cardio' },
+  rope: { name: 'Cuerda suave', img: 'rope', tip: 'Saltos bajos. Solo si la rodilla está ≤ 2/10', knee: 'care' },
+  wallsit: { name: 'Sentadilla isométrica en pared', img: 'squat', frames: [1], tip: 'Espalda pegada a la pared, rodillas a ~60°', knee: 'iso' },
+  legextIso: { name: 'Isométrico de cuádriceps (máquina)', img: 'legext', frames: [1], tip: 'Sostén arriba. Peso exigente, dolor ≤ 3/10', knee: 'iso', loaded: true },
+  legpress: { name: 'Prensa de piernas', img: 'legpress', tip: '3 s bajando y 3 s subiendo', loaded: true },
+  dbbench: { name: 'Press de pecho con mancuernas', img: 'dbbench', tip: 'Codos a 45°, baja controlado', loaded: true },
+  latpull: { name: 'Jalón al pecho', img: 'latpull', tip: 'Pecho arriba, lleva la barra a la clavícula', loaded: true },
+  rdl: { name: 'Peso muerto rumano', img: 'rdl', tip: 'Cadera atrás, espalda recta, rodilla suave', loaded: true },
+  cablerow: { name: 'Remo sentado en polea', img: 'cablerow', tip: 'Junta escápulas al final', loaded: true },
+  plank: { name: 'Plancha', img: 'plank', frames: [0], tip: 'Cuerpo en línea, aprieta glúteo y abdomen' },
+  sideplank: { name: 'Plancha lateral', img: 'sideplank', frames: [1], tip: 'Cadera arriba, no la dejes caer' },
+  chairsquat: { name: 'Sentadilla a silla', img: 'chairsquat', tip: '3 s bajando, toca la silla y sube' },
+  pushup: { name: 'Flexiones', img: 'pushup', tip: 'Rodillas al piso si hace falta' },
+  glutebridge: { name: 'Puente de glúteo', img: 'glutebridge', tip: 'Aprieta glúteo 1 s arriba' },
+  singlebridge: { name: 'Puente a una pierna', img: 'singlebridge', tip: 'Cadera nivelada' },
+  deadbug: { name: 'Dead bug', img: 'deadbug', tip: 'Zona lumbar pegada al piso' },
+  pallof: { name: 'Pallof press', img: 'pallof', tip: 'No dejes que la polea te gire' },
+  hangleg: { name: 'Elevación de piernas colgado', img: 'hangleg', tip: 'Sin balanceo, sube con el abdomen' },
+  hipthrust: { name: 'Hip thrust', img: 'hipthrust', tip: 'Mentón abajo, empuja con talones', loaded: true },
+  stepup: { name: 'Step-up a caja baja', img: 'stepup', tip: 'Caja a media espinilla, sube lento', loaded: true, knee: 'care' },
+  legcurl: { name: 'Curl femoral', img: 'legcurl', tip: 'Baja en 3 segundos', loaded: true },
+  calf: { name: 'Elevación de talones', img: 'calf', tip: 'Pausa 1 s arriba', loaded: true },
+  abductor: { name: 'Abductores en máquina', img: 'abductor', tip: 'Abre controlado', loaded: true },
+  adductor: { name: 'Aductores en máquina', img: 'adductor', tip: 'Cierra sin rebotar', loaded: true },
+  bench: { name: 'Press de banca', img: 'bench', tip: 'Pies firmes, escápulas juntas', loaded: true },
+  dbrow: { name: 'Remo con mancuerna', img: 'dbrow', tip: 'Codo hacia la cadera', loaded: true },
+  dbpress: { name: 'Press militar sentado', img: 'dbpress', tip: 'Abdomen firme, no arquees', loaded: true },
+  pullup: { name: 'Dominadas asistidas', img: 'pullup', tip: 'Pecho a la barra, baja lento' },
+  facepull: { name: 'Face pull', img: 'facepull', tip: 'Jala hacia la frente, codos altos', loaded: true },
+  cablecrunch: { name: 'Crunch en polea', img: 'cablecrunch', tip: 'Enrolla la columna, no la cadera', loaded: true },
+  goblet: { name: 'Sentadilla goblet a caja', img: 'goblet', tip: '3 s bajando hasta la caja', loaded: true },
+  kbswing: { name: 'Kettlebell swing', img: 'kbswing', tip: 'La fuerza sale de la cadera', loaded: true },
+  inclinedb: { name: 'Press inclinado con mancuernas', img: 'inclinedb', tip: 'Banco a 30°', loaded: true },
+  revlunge: { name: 'Zancada inversa corta', img: 'revlunge', tip: 'Paso corto. Si duele: puente a una pierna', loaded: true, knee: 'care' },
+  farmer: { name: 'Paseo del granjero', img: 'farmer', tip: 'Hombros atrás, pasos cortos', loaded: true },
+  hipflexor: { name: 'Estiramiento flexor de cadera', img: 'hipflexor', frames: [0], tip: 'Aprieta el glúteo de atrás' },
+  butterfly: { name: 'Mariposa', img: 'butterfly', frames: [0], tip: 'Rodillas hacia el piso, espalda recta' },
+  hamstretch: { name: 'Estiramiento de isquios', img: 'hamstretch', frames: [0], tip: 'Inclínate desde la cadera' },
+  quadstretch: { name: 'Estiramiento de cuádriceps', img: 'quadstretch', frames: [0], tip: 'Suave, sin dolor en la rodilla' },
+  groin: { name: 'Apertura de aductores', img: 'groin', frames: [0], tip: 'Respira y suelta en cada exhalación' },
+  hipcircles: { name: 'Círculos de cadera', img: 'hipcircles', tip: 'Amplios y lentos' },
+  twist: { name: 'Torsión de columna', img: 'twist', frames: [0], tip: 'Crece hacia arriba y gira' },
+  child: { name: 'Postura del niño', img: 'child', frames: [0], tip: 'Respira hacia la espalda' },
+  kicks: { name: 'Patadas al aire: bandal, dollyo, ap chagi', tiger: 'kick', tip: 'Altura media, nunca bloquees la rodilla' },
+  tkd: { name: 'Entreno de taekwondo', tiger: 'kick', tip: 'Calienta bien y cuida la rodilla' },
+  prep: { name: 'Preparación', tiger: 'happy', tip: 'Deja todo listo' },
+}
 
-const g = (name, items) => ({ name, items })
+const it = (ex, o = {}) => ({ ex, ...o })
+const b = (name, items, extra = {}) => ({ name, items, ...extra })
+
+const STRETCH = (secs = 30, sets = 2) => [
+  it('quadstretch', { sets, secs, rest: 10 }),
+  it('hamstretch', { sets, secs, rest: 10 }),
+  it('butterfly', { sets, secs, rest: 10 }),
+]
 
 export const PRESEASON = {
   '2027-01-01': {
-    kind: 'home', title: 'Arranque en casa', short: 'Arranque en casa', duration: '45–55 min', rpe: '5–6/10',
-    focus: 'El gym está cerrado: activa el cuerpo, suda un poco y deja la rodilla contenta. Hoy no se trata de destruirte, se trata de empezar.',
+    kind: 'home', title: 'Arranque en casa', short: 'Arranque en casa', mins: 50, level: 1, focus: ['cardio', 'core', 'rodilla'],
     blocks: [
-      g('Cardio suave', [{ name: 'Caminata rápida (o bici si tienes)', dose: '30–40 min', note: 'Ritmo en el que puedes hablar pero cuesta un poco.' }]),
-      g('Rodilla', [ISO_PARED]),
-      g('Circuito × 3 rondas (1 min descanso entre rondas)', [
-        { name: 'Sentadilla a silla, lenta (3 s bajando)', dose: '10 reps' },
-        { name: 'Flexiones (rodillas apoyadas si hace falta)', dose: '8–10 reps' },
-        { name: 'Puente de glúteo', dose: '12 reps' },
-        { name: 'Plancha', dose: '30 s' },
-        { name: 'Plancha lateral', dose: '20 s por lado' },
-      ]),
-      g('Cierre', [MOV_CADERA, ESTIRAR]),
+      b('Cardio', [it('walk', { mins: 35, zone: 2 })]),
+      b('Rodilla', [it('wallsit', { sets: 5, secs: 30, rest: 60 })]),
+      b('Circuito', [
+        it('chairsquat', { reps: 10, tempo: '3-1-1' }),
+        it('pushup', { reps: '8–10' }),
+        it('glutebridge', { reps: 12 }),
+        it('plank', { secs: 30 }),
+        it('sideplank', { secs: 20, note: 'por lado' }),
+      ], { circuit: 3, rest: 60 }),
+      b('Movilidad', [it('hipflexor', { sets: 2, secs: 30, rest: 10, note: 'por lado' }), it('butterfly', { sets: 2, secs: 30, rest: 10 })]),
     ],
   },
   '2027-01-02': {
-    kind: 'gym', title: 'Full Body A · Readaptación', short: 'Gym: Full Body A', duration: '60–70 min', rpe: '6–7/10',
-    focus: 'Primer día de gym: técnica limpia, deja 2–3 repeticiones en reserva en cada serie. Mañana debes poder caminar normal.',
+    kind: 'gym', title: 'Full body A', short: 'Gym: full body A', mins: 65, level: 2, focus: ['pierna', 'torso', 'cardio'],
     blocks: [
-      g('Calentamiento', [{ name: 'Bici o elíptica', dose: '10 min' }, ISO_MAQUINA]),
-      g('Fuerza', [
-        { name: 'Prensa de piernas lenta (3 s bajando, 3 s subiendo)', dose: '3 × 15', note: 'Rango cómodo, sin bajar demasiado si molesta.' },
-        { name: 'Press de pecho con mancuernas', dose: '3 × 10–12' },
-        { name: 'Jalón al pecho', dose: '3 × 12' },
-        { name: 'Peso muerto rumano con mancuernas', dose: '3 × 10' },
-        { name: 'Remo sentado en máquina', dose: '3 × 12' },
-        { name: 'Plancha', dose: '3 × 30 s' },
+      b('Calentamiento', [it('bike', { mins: 8, zone: 1 }), it('legextIso', { sets: 5, secs: 45, rest: 60 })]),
+      b('Fuerza', [
+        it('legpress', { sets: 3, reps: 15, rest: 90, rpe: 6, tempo: '3-0-3' }),
+        it('dbbench', { sets: 3, reps: 10, rest: 90, rpe: 7 }),
+        it('latpull', { sets: 3, reps: 12, rest: 75, rpe: 7 }),
+        it('rdl', { sets: 3, reps: 10, rest: 90, rpe: 6 }),
+        it('cablerow', { sets: 3, reps: 12, rest: 75, rpe: 7 }),
+        it('plank', { sets: 3, secs: 30, rest: 45 }),
       ]),
-      g('Cardio y cierre', [{ name: 'Cardio zona 2 (bici/elíptica)', dose: '15 min' }, ESTIRAR]),
+      b('Cardio', [it('elliptical', { mins: 15, zone: 2 })]),
+      b('Estiramiento', STRETCH()),
     ],
   },
   '2027-01-03': {
-    kind: 'rest', title: 'Descanso', short: 'Descanso', duration: '—', rpe: '—',
-    focus: 'Domingo de recuperación. Si quieres, camina 20–30 min y estira. Duerme bien y prepara la comida de la semana.',
-    blocks: [g('Opcional', [{ name: 'Caminata ligera', dose: '20–30 min' }, MOV_CADERA])],
+    kind: 'rest', title: 'Descanso', short: 'Descanso', mins: 25, level: 0, focus: ['movilidad'],
+    blocks: [b('Opcional', [it('walk', { mins: 25, zone: 1 }), it('hipflexor', { sets: 2, secs: 30, rest: 10 }), it('butterfly', { sets: 2, secs: 30, rest: 10 })])],
   },
   '2027-01-04': {
-    kind: 'gym', title: 'Cardio base + Core + Cadera', short: 'Gym: cardio y core', duration: '60 min', rpe: '6/10',
-    focus: 'Construye la base aeróbica que vas a necesitar en los combates. Nada de impacto: bici o elíptica.',
+    kind: 'gym', title: 'Cardio base + core', short: 'Gym: cardio y core', mins: 60, level: 2, focus: ['cardio', 'core', 'movilidad'],
     blocks: [
-      g('Rodilla', [ISO_PARED]),
-      g('Cardio', [{ name: 'Zona 2 en bici o elíptica', dose: '35 min', note: 'Respiras por la nariz casi todo el tiempo.' }]),
-      g('Core', [
-        { name: 'Dead bug', dose: '3 × 10' },
-        { name: 'Pallof press', dose: '3 × 10 por lado' },
-        { name: 'Plancha lateral', dose: '3 × 25 s por lado' },
-        { name: 'Elevación de piernas colgado o en banco', dose: '3 × 10' },
-      ]),
-      g('Flexibilidad', [{ name: 'Cadera y aductores (pensando en las patadas)', dose: '15 min' }]),
+      b('Rodilla', [it('wallsit', { sets: 5, secs: 30, rest: 60 })]),
+      b('Cardio', [it('bike', { mins: 35, zone: 2 })]),
+      b('Core', [
+        it('deadbug', { reps: 10 }),
+        it('pallof', { reps: 10, note: 'por lado' }),
+        it('sideplank', { secs: 25, note: 'por lado' }),
+        it('hangleg', { reps: 10 }),
+      ], { circuit: 3, rest: 60 }),
+      b('Cadera', [it('hipflexor', { sets: 2, secs: 40, rest: 10 }), it('groin', { sets: 2, secs: 40, rest: 10 }), it('butterfly', { sets: 2, secs: 40, rest: 10 }), it('hamstretch', { sets: 2, secs: 40, rest: 10 })]),
     ],
   },
   '2027-01-05': {
-    kind: 'gym', title: 'Pierna · fuerza amigable con la rodilla', short: 'Gym: pierna', duration: '65 min', rpe: '7/10',
-    focus: 'Fuerza lenta y pesada controlada: es lo que más ayuda al tendón rotuliano. Ojo a la regla del dolor.',
+    kind: 'gym', title: 'Pierna fuerte', short: 'Gym: pierna', mins: 65, level: 3, focus: ['pierna', 'rodilla'],
     blocks: [
-      g('Calentamiento', [{ name: 'Bici', dose: '8 min' }, ISO_MAQUINA]),
-      g('Fuerza', [
-        { name: 'Prensa lenta (3 s – 3 s)', dose: '4 × 12' },
-        { name: 'Peso muerto rumano', dose: '3 × 10' },
-        { name: 'Hip thrust', dose: '3 × 12' },
-        { name: 'Step-up a caja baja, controlado', dose: '3 × 8 por pierna', note: 'Caja a media espinilla. Si duele > 3/10, cámbialo por más hip thrust.' },
-        { name: 'Curl femoral', dose: '3 × 12' },
-        { name: 'Elevación de talones', dose: '3 × 15' },
-        { name: 'Abductores y aductores en máquina', dose: '2 × 15 cada uno' },
+      b('Calentamiento', [it('bike', { mins: 8, zone: 1 }), it('legextIso', { sets: 5, secs: 45, rest: 60 })]),
+      b('Fuerza', [
+        it('legpress', { sets: 4, reps: 12, rest: 120, rpe: 7, tempo: '3-0-3' }),
+        it('rdl', { sets: 3, reps: 10, rest: 90, rpe: 7 }),
+        it('hipthrust', { sets: 3, reps: 12, rest: 90, rpe: 7 }),
+        it('stepup', { sets: 3, reps: 8, rest: 75, note: 'por pierna' }),
+        it('legcurl', { sets: 3, reps: 12, rest: 60 }),
+        it('calf', { sets: 3, reps: 15, rest: 45 }),
+        it('abductor', { sets: 2, reps: 15, rest: 45 }),
+        it('adductor', { sets: 2, reps: 15, rest: 45 }),
       ]),
-      g('Cierre', [{ name: 'Cardio muy suave', dose: '10 min' }, ESTIRAR]),
+      b('Vuelta a la calma', [it('bike', { mins: 10, zone: 1 }), ...STRETCH()]),
     ],
   },
   '2027-01-06': {
-    kind: 'gym', title: 'Torso + Core', short: 'Gym: torso', duration: '60–65 min', rpe: '7/10',
-    focus: 'Tren superior fuerte para la guardia y el equilibrio. La rodilla descansa hoy.',
+    kind: 'gym', title: 'Torso + core', short: 'Gym: torso', mins: 60, level: 3, focus: ['torso', 'core', 'cardio'],
     blocks: [
-      g('Fuerza', [
-        { name: 'Press de banca o mancuernas', dose: '4 × 8–10' },
-        { name: 'Remo con mancuerna', dose: '4 × 10 por brazo' },
-        { name: 'Press militar sentado', dose: '3 × 10' },
-        { name: 'Dominadas asistidas o jalón', dose: '3 × 8–10' },
-        { name: 'Face pull', dose: '3 × 15' },
-        { name: 'Flexiones', dose: '2 × al máximo con buena técnica' },
+      b('Fuerza', [
+        it('bench', { sets: 4, reps: '8–10', rest: 120, rpe: 7 }),
+        it('dbrow', { sets: 4, reps: 10, rest: 90, note: 'por brazo' }),
+        it('dbpress', { sets: 3, reps: 10, rest: 90 }),
+        it('pullup', { sets: 3, reps: 8, rest: 90 }),
+        it('facepull', { sets: 3, reps: 15, rest: 60 }),
+        it('pushup', { sets: 2, reps: 'máx', rest: 60 }),
       ]),
-      g('Core', [{ name: 'Crunch en polea o rueda abdominal', dose: '3 × 12' }, { name: 'Plancha', dose: '3 × 40 s' }]),
-      g('Cardio', [{ name: 'Zona 2 (bici, elíptica o remo)', dose: '20 min' }]),
+      b('Core', [it('cablecrunch', { sets: 3, reps: 12, rest: 45 }), it('plank', { sets: 3, secs: 40, rest: 45 })]),
+      b('Cardio', [it('row', { mins: 20, zone: 2 })]),
     ],
   },
   '2027-01-07': {
-    kind: 'gym', title: 'Acondicionamiento + Técnica', short: 'Gym: intervalos y técnica', duration: '55–60 min', rpe: '7–8/10',
-    focus: 'Primeros intervalos: simulan los rounds. Técnica de patadas suave, sin bloquear la rodilla.',
+    kind: 'gym', title: 'Intervalos + técnica', short: 'Gym: intervalos', mins: 55, level: 3, focus: ['cardio', 'tecnica'],
     blocks: [
-      g('Calentamiento', [{ name: 'Bici o elíptica', dose: '10 min' }, { ...ISO_PARED, dose: '4 × 30 s' }]),
-      g('Intervalos en bici', [{ name: '30 s fuerte / 90 s suave', dose: '8 rondas' }]),
-      g('Técnica sin impacto', [
-        { name: 'Patadas al aire controladas: bandal, dollyo, ap chagui', dose: '5 × 1 min alternando piernas', note: 'Altura media, rodilla nunca bloqueada al extender.' },
-        { name: 'Cuerda suave (saltos bajos)', dose: '5 × 1 min', note: 'SOLO si la rodilla está ≤ 2/10. Si no: 5 min de remo.' },
-      ]),
-      g('Cierre', [{ name: 'Core libre', dose: '10 min' }, { name: 'Flexibilidad', dose: '10 min' }]),
+      b('Calentamiento', [it('elliptical', { mins: 10, zone: 1 }), it('wallsit', { sets: 4, secs: 30, rest: 60 })]),
+      b('Intervalos', [it('bike', { intervals: { rounds: 8, work: 30, rest: 90 } })]),
+      b('Técnica', [it('kicks', { sets: 5, secs: 60, rest: 30 }), it('rope', { sets: 5, secs: 60, rest: 30 })]),
+      b('Core y cadera', [it('deadbug', { sets: 3, reps: 10, rest: 30 }), it('butterfly', { sets: 2, secs: 40, rest: 10 }), it('hipflexor', { sets: 2, secs: 40, rest: 10 })]),
     ],
   },
   '2027-01-08': {
-    kind: 'gym', title: 'Full Body B · Potencia controlada', short: 'Gym: Full Body B', duration: '60–70 min', rpe: '7/10',
-    focus: 'Potencia desde la cadera (no desde la rodilla). Movimientos explosivos pero controlados.',
+    kind: 'gym', title: 'Full body B · potencia', short: 'Gym: full body B', mins: 65, level: 3, focus: ['potencia', 'pierna', 'torso'],
     blocks: [
-      g('Calentamiento', [{ name: 'Bici', dose: '8 min' }, ISO_MAQUINA]),
-      g('Fuerza y potencia', [
-        { name: 'Sentadilla goblet a caja, lenta', dose: '4 × 10' },
-        { name: 'Kettlebell swing', dose: '4 × 12', note: 'La fuerza sale de la cadera.' },
-        { name: 'Press inclinado con mancuernas', dose: '3 × 10' },
-        { name: 'Remo en polea', dose: '3 × 12' },
-        { name: 'Zancada inversa corta', dose: '3 × 8 por pierna', note: 'Si molesta la rodilla, cámbiala por puente a una pierna.' },
-        { name: 'Paseo del granjero', dose: '3 × 30 m' },
+      b('Calentamiento', [it('bike', { mins: 8, zone: 1 }), it('legextIso', { sets: 5, secs: 45, rest: 60 })]),
+      b('Fuerza y potencia', [
+        it('goblet', { sets: 4, reps: 10, rest: 90, tempo: '3-1-1' }),
+        it('kbswing', { sets: 4, reps: 12, rest: 75 }),
+        it('inclinedb', { sets: 3, reps: 10, rest: 90 }),
+        it('cablerow', { sets: 3, reps: 12, rest: 75 }),
+        it('revlunge', { sets: 3, reps: 8, rest: 75, note: 'por pierna' }),
+        it('farmer', { sets: 3, meters: 30, rest: 60 }),
       ]),
-      g('Cardio', [{ name: 'Zona 2', dose: '15 min' }, ESTIRAR]),
+      b('Cardio', [it('elliptical', { mins: 15, zone: 2 }), ...STRETCH()]),
     ],
   },
   '2027-01-09': {
-    kind: 'gym', title: 'Cardio largo + Flexibilidad', short: 'Gym: cardio largo', duration: '75 min', rpe: '6/10',
-    focus: 'Sesión larga y tranquila: motor aeróbico + la flexibilidad que piden tus patadas.',
+    kind: 'gym', title: 'Cardio largo + flexibilidad', short: 'Gym: cardio largo', mins: 75, level: 2, focus: ['cardio', 'movilidad'],
     blocks: [
-      g('Rodilla', [ISO_PARED]),
-      g('Cardio', [{ name: 'Zona 2: bici, elíptica o caminadora inclinada', dose: '45 min' }]),
-      g('Flexibilidad', [{ name: 'Rutina completa: aperturas, pigeon, isquios, spagat progresivo', dose: '20 min' }]),
-      g('Core ligero', [{ name: 'Plancha + dead bug', dose: '2 rondas' }]),
+      b('Rodilla', [it('wallsit', { sets: 5, secs: 30, rest: 60 })]),
+      b('Cardio', [it('elliptical', { mins: 45, zone: 2 })]),
+      b('Flexibilidad', [
+        it('hipflexor', { sets: 3, secs: 40, rest: 10 }),
+        it('groin', { sets: 3, secs: 40, rest: 10 }),
+        it('butterfly', { sets: 3, secs: 40, rest: 10 }),
+        it('hamstretch', { sets: 3, secs: 40, rest: 10 }),
+        it('twist', { sets: 2, secs: 30, rest: 10 }),
+      ]),
+      b('Core', [it('plank', { sets: 2, secs: 45, rest: 30 }), it('deadbug', { sets: 2, reps: 10, rest: 30 })]),
     ],
   },
   '2027-01-10': {
-    kind: 'rest', title: 'Descanso total', short: 'Descanso', duration: '—', rpe: '—',
-    focus: 'Descanso completo. Alista el dobok, las protecciones y la comida. Acuéstate temprano: la semana que viene es doble.',
-    blocks: [g('Preparación', [{ name: 'Dobok, protecciones y maleta listos', dose: '✓' }, { name: 'Comida de la semana planeada', dose: '✓' }])],
+    kind: 'rest', title: 'Descanso total', short: 'Descanso', mins: 0, level: 0, focus: ['descanso'],
+    blocks: [b('Deja todo listo', [it('prep', { label: 'Dobok, protecciones y maleta' }), it('prep', { label: 'Comida de la semana planeada' })])],
   },
   '2027-01-11': {
-    kind: 'light', title: 'Activación pre-taekwondo', short: 'Activación suave', duration: '40 min', rpe: '4–5/10',
-    focus: 'Sesión suave para llegar fresco mañana. Termina con ganas de más.',
+    kind: 'light', title: 'Activación pre-taekwondo', short: 'Activación suave', mins: 40, level: 1, focus: ['cardio', 'tecnica'],
     blocks: [
-      g('Activación', [{ name: 'Cardio muy suave', dose: '20 min' }, ISO_PARED]),
-      g('Técnica', [{ name: 'Movilidad + patadas técnicas suaves', dose: '10 min' }]),
-      g('Core', [{ name: 'Core ligero', dose: '10 min' }]),
-      g('Mañana empieza lo bueno', [{ name: 'Dormir temprano (8 h)', dose: '✓' }]),
+      b('Activación', [it('bike', { mins: 20, zone: 1 }), it('wallsit', { sets: 5, secs: 30, rest: 60 })]),
+      b('Técnica suave', [it('kicks', { sets: 5, secs: 60, rest: 30 })]),
+      b('Core', [it('deadbug', { sets: 2, reps: 10, rest: 30 }), it('plank', { sets: 2, secs: 30, rest: 30 })]),
     ],
   },
 }
 
 export const TKD_DAY = {
-  kind: 'tkd', title: 'Taekwondo · doble sesión', short: 'Taekwondo AM + PM', duration: 'Mañana y tarde', rpe: '—',
-  focus: 'Dos entrenos al día: come bien entre sesiones, hidrátate de más y cuida la rodilla antes y después.',
+  kind: 'tkd', title: 'Taekwondo · doble sesión', short: 'Taekwondo AM + PM', mins: 180, level: 3, focus: ['tecnica', 'cardio'],
   blocks: [
-    g('Sesiones', [
-      { id: 'am', name: 'Entreno de la mañana', dose: 'Taekwondo', required: true },
-      { id: 'pm', name: 'Entreno de la tarde', dose: 'Taekwondo', required: true },
-    ]),
-    g('Cuidado de rodilla', [
-      { id: 'iso', name: 'Isométricos antes de entrenar', dose: '5 × 30–45 s' },
-      { id: 'stretch', name: 'Estiramiento al terminar', dose: '10 min' },
-    ]),
+    b('Antes de entrenar', [it('wallsit', { sets: 5, secs: 30, rest: 60 })]),
+    b('Sesiones', [it('tkd', { id: 'am', session: 'am', label: 'Entreno de la mañana' }), it('tkd', { id: 'pm', session: 'pm', label: 'Entreno de la tarde' })]),
+    b('Al terminar', STRETCH(30, 2)),
   ],
 }
 
 export const TKD_REST = {
-  kind: 'rest', title: 'Descanso', short: 'Descanso', duration: '—', rpe: '—',
-  focus: 'Domingo sin entreno. Recupera, estira y prepara la semana.',
-  blocks: [g('Opcional', [{ name: 'Caminata y flexibilidad suave', dose: '20–30 min' }])],
+  kind: 'rest', title: 'Descanso', short: 'Descanso', mins: 25, level: 0, focus: ['movilidad'],
+  blocks: [b('Opcional', [it('walk', { mins: 25, zone: 1 }), it('hipflexor', { sets: 2, secs: 30, rest: 10 }), it('butterfly', { sets: 2, secs: 30, rest: 10 })])],
 }
 
 export const KIND_LABEL = { home: 'En casa', gym: 'Gimnasio', rest: 'Descanso', light: 'Suave', tkd: 'Taekwondo' }
+export const FOCUS = {
+  pierna: '🦵 Pierna', torso: '💪 Torso', core: '🎯 Core', cardio: '❤️ Cardio', movilidad: '🧘 Movilidad',
+  tecnica: '🥋 Técnica', rodilla: '🩹 Rodilla', potencia: '⚡ Potencia', descanso: '😴 Descanso',
+}
 
-/** Devuelve el entreno de un día (o null si ese día no hay plan). Cada ítem lleva un id estable. */
+/** Texto corto de la dosis: "4 × 12", "5 × 30 s", "35 min", "8 × 30/90 s". */
+export function doseOf(item) {
+  if (item.intervals) return `${item.intervals.rounds} × ${item.intervals.work}/${item.intervals.rest} s`
+  if (item.mins) return `${item.mins} min`
+  if (item.session) return 'Clase'
+  if (item.label) return '✓'
+  const sets = item.sets ? `${item.sets} × ` : ''
+  if (item.secs) return `${sets}${item.secs} s`
+  if (item.meters) return `${sets}${item.meters} m`
+  return `${sets}${item.reps}`
+}
+
+/** Entreno de un día (o null si no hay). Cada ítem lleva id estable y su ficha del catálogo. */
 export function getWorkout(key, settings) {
   let w = null
   if (PRESEASON[key]) w = PRESEASON[key]
   else if (key >= (settings?.tkdStart || '2027-01-12')) w = weekday(key) === 0 ? TKD_REST : TKD_DAY
   if (!w) return null
-  const blocks = w.blocks.map((b, bi) => ({ ...b, items: b.items.map((it, ii) => ({ ...it, id: it.id || `${bi}-${ii}` })) }))
-  return { ...w, key, blocks, required: w.kind !== 'rest' }
+  const blocks = w.blocks.map((bl, bi) => ({
+    ...bl,
+    items: bl.items.map((x, ii) => {
+      const info = EX[x.ex] || { name: x.ex }
+      const sets = bl.circuit || x.sets || 1
+      return { ...x, id: x.id || `${bi}-${ii}`, info, name: x.label || info.name, sets, dose: doseOf({ ...x, sets: bl.circuit ? undefined : x.sets }) }
+    }),
+  }))
+  const totalSets = blocks.reduce((a, bl) => a + bl.items.reduce((s, x) => s + (x.session ? 0 : x.sets), 0), 0)
+  return { ...w, key, blocks, totalSets, required: w.kind !== 'rest' }
 }
 
 export function isWorkoutDone(w = {}, plan) {

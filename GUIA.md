@@ -7,6 +7,8 @@ Todo es **gratis** y **no necesitas dejar nada encendido**:
 | La app | GitHub Pages: **https://nicoelmaster.github.io/indomable/** | La abres e instalas desde Chrome |
 | Tus datos y el login | Supabase (plan Free) | Se guarda todo en la nube, por usuario y con contraseña |
 | Los recordatorios | Supabase (función + reloj cada hora) | Te avisa lo que te falta aunque la app esté cerrada |
+| El widget | App mini de Android (Releases de GitHub) | Kihap y tu racha en la pantalla de inicio |
+| Las fotos | Supabase Storage (privado) | Tu físico mes a mes, solo tú las ves |
 
 > Lo único a tener en cuenta: si pasas **más de 7 días sin abrir la app**, Supabase pausa el proyecto gratis.
 > No se borra nada; entras a supabase.com y lo reactivas con un clic.
@@ -51,19 +53,28 @@ La app está en el repositorio **github.com/NicoElMaster/indomable**. Cada `git 
 
 ---
 
+## Parte D · Widget de Android (Kihap en tu pantalla de inicio)
+
+1. En Indomable: **Perfil → Widget de Android → Descargar la app del widget** (o abre `github.com/NicoElMaster/indomable/releases/latest` en el celular y descarga `indomable-widget.apk`).
+2. Ábrelo e instálalo. Android te pedirá permitir instalar desde Chrome: es tu propia app, compilada desde tu repositorio.
+3. Vuelve a Indomable → **Perfil → Widget de Android → Conectar el widget**. Se abre la app del widget y queda conectada. Si no se abre sola, copia el código que aparece y pégalo en la app del widget.
+4. Mantén presionada la pantalla de inicio → **Widgets → Indomable** y elige *Mi día* (4×2) o *Racha* (2×2).
+
+El widget se actualiza cada 30 minutos (el mínimo que permite Android) y con el botón ⟳. Muestra la cara de Kihap según tu día, tu racha y lo que te falta.
+
+---
+
 ## Cómo funciona el reto
 
-- **Racha indomable 🔥**: días seguidos con el 100 % cumplido (agua, estudio IA e inglés, entreno del día, hábitos, check-in NoFap y check-in de redes).
-- **Rachas por área**: NoFap, agua, estudio, entreno y redes llevan su propia racha. Los domingos de descanso no rompen la de entreno.
-- **Cinturones**: 10 XP por tarea cumplida y +50 XP por día perfecto. Blanco → Amarillo → Verde → Azul → Rojo → Negro (Dan).
-- **Antes del 1 de enero** puedes probar todo. Desde el día 1 solo cuenta el reto.
-- **Recordatorios** (por defecto de 7 a. m. a 10 p. m. cada 2 h, se cambia en Ajustes):
-  - el primero trae tu entreno del día y una frase (los lunes, recordatorio de pesarte);
-  - los del medio te dicen lo que te falta y cuánta agua llevas;
-  - el de la noche te pide los check-ins de NoFap y redes;
-  - si ya cumpliste todo, no te molesta.
-- **SOS** en la tarjeta NoFap: respiración guiada, tu racha, tu porqué y acciones rápidas.
-- **Plan de entreno**: pestaña *Entreno*, del 1 al 11 de enero, con protocolo para el tendón rotuliano. Desde el 12 registra taekwondo mañana y tarde.
+- **Racha indomable 🔥**: días seguidos con el 100 % cumplido: agua, proteína, IA, inglés, entreno del día, hábitos y los check-ins de NoFap, redes y videojuegos.
+- **Protector 🧊**: cada 7 días perfectos seguidos ganas uno (máximo 2). Si fallas un día, se gasta solo y tu racha sigue. No aplica a NoFap.
+- **Niveles ⭐ y monedas 🪙**: 10 XP y 1 moneda por tarea; +50 XP y +10 monedas por día perfecto; bonus por la tarjeta del día, lecciones de coreano y diario de clase. Las monedas compran accesorios para Kihap en Perfil.
+- **Cinturón**: el tuyo real (rojo franja negra) con cuenta regresiva al examen. Cambia la fecha en Perfil → Cinturón y examen, y cuando asciendas toca **¡Ascendí!**.
+- **Entreno**: cada ejercicio con imagen animada, series × repeticiones, descanso y peso. El botón **Empezar guiado** te lleva paso a paso con temporizador de descanso.
+- **Dojang**: poomsae Taegeuk 1–8 y Koryo con los videos oficiales del Kukkiwon, técnica, teoría en coreano (lecciones tipo Duolingo), torneos con proyección de peso y diario de clase.
+- **Progreso**: gráfica semanal, calendario, peso con fecha estimada para llegar a −63 kg, fotos mensuales privadas con comparador antes/después, sueño y logros.
+- **Recordatorios**: el primero del día trae tu entreno (lunes: pesarte; día 1 del mes: foto). Los del medio, lo que te falta. El de la noche, los check-ins. El domingo en la noche, tu resumen semanal.
+- **Antes del 1 de enero** puedes probar todo: desde el día 1 solo cuenta el reto.
 
 ## Si algo falla
 

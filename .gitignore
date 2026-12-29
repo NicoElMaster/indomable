@@ -7,3 +7,4 @@ supabase/cron.sql
 supabase/.temp
 .claude
 supabase/functions/.env
+.secrets/

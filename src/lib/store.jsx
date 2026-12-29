@@ -3,6 +3,9 @@ import { supabase, hasCloud } from './supabase'
 import { mergeSettings, computeStats, dayItems } from '@shared/rules.js'
 import { todayKey } from '@shared/dates.js'
 import { setBadge } from './push'
+import { setSoundEnabled } from './sound'
+import { buildSnapshot } from '@shared/snapshot.js'
+import { pushSnapshot } from './widget'
 
 const LS = 'indomable:v1'
 const Ctx = createContext(null)
@@ -92,6 +95,8 @@ export function StoreProvider({ session, children }) {
         dirtySettings: cur.dirtySettings && !(sentU !== null && cur.settings._u === sentU),
       }))
       setSync('ok')
+      // el widget de Android lee este resumen
+      pushSnapshot(userId, buildSnapshot(st.days, st.settings, todayKey(), new Date().getHours())).catch((e) => console.warn('widget', e))
     } catch (e) {
       console.error('sync', e)
       setSync('error')
@@ -192,6 +197,7 @@ export function StoreProvider({ session, children }) {
   )
 
   useEffect(() => setBadge(pendingToday.length), [pendingToday.length])
+  useEffect(() => setSoundEnabled(state.settings.sound), [state.settings.sound])
 
   const value = {
     session,
