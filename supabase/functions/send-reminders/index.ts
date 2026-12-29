@@ -1,0 +1,63 @@
+// @ts-nocheck
+// Envía los recordatorios push. Lo llama pg_cron cada hora (con x-cron-secret)
+// o la app con { test: true } para probar.
+import webpush from 'npm:web-push@3.6.7'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { mergeSettings } from '../_shared/rules.js'
+import { zonedNow } from '../_shared/dates.js'
+import { buildMessage } from '../_shared/messages.js'
+
+const env = (k) => Deno.env.get(k) ?? ''
+const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+webpush.setVapidDetails(env('VAPID_SUBJECT') || 'mailto:indomable@example.com', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+}
+const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+async function sendTo(userId, payload) {
+  const { data: subs } = await admin.from('push_subscriptions').select('*').eq('user_id', userId)
+  let sent = 0
+  for (const s of subs || []) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600 })
+      sent++
+    } catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) await admin.from('push_subscriptions').delete().eq('id', s.id)
+      else console.error('push error', e.statusCode, e.body)
+    }
+  }
+  return sent
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  const body = await req.json().catch(() => ({}))
+
+  if (body.test) {
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+    const { data, error } = await admin.auth.getUser(jwt)
+    if (error || !data?.user) return json({ error: 'unauthorized' }, 401)
+    const sent = await sendTo(data.user.id, { title: '🔥 Indomable', body: 'Los recordatorios desde la nube funcionan. ¡A por todas!', tag: 'test' })
+    return json({ sent })
+  }
+
+  const secret = env('CRON_SECRET')
+  if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'unauthorized' }, 401)
+
+  const { data: subs, error } = await admin.from('push_subscriptions').select('user_id')
+  if (error) return json({ error: error.message }, 500)
+  const results = []
+  for (const userId of [...new Set(subs.map((s) => s.user_id))]) {
+    const { data: prof } = await admin.from('profiles').select('data').eq('id', userId).maybeSingle()
+    const settings = mergeSettings(prof?.data || {})
+    const { key, hour } = zonedNow(settings.timezone || 'America/Bogota')
+    const { data: rows } = await admin.from('days').select('date, data').eq('user_id', userId).limit(5000)
+    const days = Object.fromEntries((rows || []).map((r) => [r.date, r.data]))
+    const msg = buildMessage(settings, days, key, hour)
+    results.push({ hour, tag: msg?.tag ?? null, sent: msg ? await sendTo(userId, msg) : 0 })
+  }
+  return json({ ok: true, results })
+})
