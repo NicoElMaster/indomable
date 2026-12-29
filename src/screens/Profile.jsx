@@ -185,6 +185,7 @@ function Reminders() {
 }
 
 const AI_LABEL = { chat: '💬 Chat', food: '📸 Fotos de comida', english: '✍️ Inglés', coach: '🧠 Coach' }
+const MODEL_LABEL = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'claude-opus-5-5': 'Opus 5.5' }
 
 function AiStatus() {
   const [st, setSt] = useState(null)
@@ -197,17 +198,18 @@ function AiStatus() {
   return (
     <>
       <p className={`rounded-2xl px-3 py-2 text-sm font-black ${st.key ? 'bg-[#E6F8EC] text-jade' : 'bg-[#FFF1D6] text-[#B07400]'}`}>
-        {st.key ? `✓ IA conectada · ${st.model}` : '⚠️ Falta tu llave de Anthropic (ver la guía, parte E)'}
+        {st.key ? '✓ IA conectada' : '⚠️ Falta tu llave de Anthropic (ver la guía, parte E)'}
       </p>
       <div className="grid grid-cols-2 gap-2">
         {Object.keys(AI_LABEL).map((k) => (
           <div key={k} className="rounded-2xl bg-paper p-2.5">
             <p className="text-xs font-black text-muted">{AI_LABEL[k]}</p>
             <p className="font-black">{st.used?.[k] || 0}/{st.limits?.[k]} hoy</p>
+            <p className="text-[11px] font-bold text-muted">{MODEL_LABEL[st.models?.[k] || st.model] || st.models?.[k] || st.model}</p>
           </div>
         ))}
       </div>
-      <p className="text-xs font-bold text-muted">La IA usa tu llave de Anthropic: cada uso cuesta centavos. Los límites diarios evitan sorpresas.</p>
+      <p className="text-xs font-bold text-muted">Chat, fotos e inglés usan Haiku (fracciones de centavo por uso). El coach semanal usa Opus. Los límites diarios evitan sorpresas.</p>
     </>
   )
 }

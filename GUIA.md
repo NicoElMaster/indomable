@@ -78,9 +78,18 @@ Qué hace la IA:
 - **✍️ Práctica de inglés** (Tarjeta del día): corrige tu frase con la palabra del día. +10 XP (hasta 3 al día).
 - **🧠 Coach semanal** (Progreso): 3 ajustes concretos con tus números. Se genera solo el domingo en la noche y llega en la notificación del resumen.
 
-Modelo y costo: se usa **Claude Opus 5.5** (`claude-opus-5-5`, US$4 / US$20 por millón de tokens de entrada / salida). Aproximado: un mensaje de chat US$0,01–0,03; una foto US$0,03; una corrección de inglés US$0,01; el coach US$0,07. Con uso diario normal, unos **US$5–10 al mes**. Hay límites diarios (40 chats, 15 fotos, 10 inglés, 3 coach) para evitar sorpresas.
+Modelos y costo (medido el 29 de diciembre con llamadas reales):
 
-Para gastar mucho menos (unas 40 veces menos), agrega otro secreto `AI_MODEL` con el valor `claude-haiku-5-5`. Es más simple, pero sirve para el día a día.
+| Función | Modelo | Costo por uso |
+|---|---|---|
+| 💬 Chat | Claude Haiku 5.5 | ~US$0,0003 |
+| 📸 Foto del plato | Claude Haiku 5.5 | ~US$0,0007 |
+| ✍️ Inglés | Claude Haiku 5.5 | ~US$0,0002 |
+| 🧠 Coach semanal | Claude Opus 5.5 | ~US$0,035 |
+
+Con uso diario (10 chats y 2 fotos al día, inglés diario y coach semanal) son **unos US$0,35 al mes**. Con todo en Opus serían unos US$6,30. Los límites diarios (40 chats, 15 fotos, 10 inglés, 3 coach) evitan sorpresas.
+
+Los modelos se cambian con secretos en Supabase, sin tocar la app: `AI_MODEL` (por defecto para todo, hoy `claude-haiku-5-5`) y `AI_MODEL_COACH` (hoy `claude-opus-5-5`). Para dejar todo en Haiku y bajar a unos US$0,16 al mes, cambia `AI_MODEL_COACH` a `claude-haiku-5-5`.
 
 ---
 

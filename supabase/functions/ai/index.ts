@@ -5,14 +5,14 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { mergeSettings } from '../_shared/rules.js'
 import { zonedNow } from '../_shared/dates.js'
 import { KIHAP_SYSTEM, LIMITS, SCHEMAS, buildContext, englishPrompt, foodPrompt } from '../_shared/ai-prompts.js'
-import { AI_MODEL, askClaude, friendlyError, hasAiKey } from '../_shared/ai-call.js'
+import { AI_MODEL, askClaude, friendlyError, hasAiKey, modelFor } from '../_shared/ai-call.js'
 import { generateCoach } from '../_shared/ai-coach.js'
 
 const env = (k) => Deno.env.get(k) ?? ''
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
 }
 const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 const clip = (s, n) => String(s ?? '').slice(0, n)
@@ -36,9 +36,18 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const body = await req.json().catch(() => ({}))
 
-  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
-  const { data: auth } = await admin.auth.getUser(jwt)
-  const user = auth?.user
+  // Diagnóstico de costos (solo con la clave secreta del servidor): no cuenta para los límites
+  const secret = env('CRON_SECRET')
+  const diag = Boolean(body.diag && secret && req.headers.get('x-cron-secret') === secret)
+  let user = null
+  if (diag) {
+    const { data: p } = await admin.from('profiles').select('id').limit(1).maybeSingle()
+    user = p ? { id: p.id } : null
+  } else {
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+    const { data: auth } = await admin.auth.getUser(jwt)
+    user = auth?.user
+  }
   if (!user) return json({ error: 'Inicia sesión para usar la IA.' }, 401)
 
   const action = body.action
@@ -47,12 +56,20 @@ Deno.serve(async (req) => {
   const used = await usageToday(user.id, key)
 
   if (action === 'status') {
-    return json({ key: hasAiKey(), model: AI_MODEL, limits: LIMITS, used: Object.fromEntries(Object.keys(LIMITS).map((k) => [k, used[k]?.count || 0])) })
+    return json({
+      key: hasAiKey(),
+      model: AI_MODEL,
+      models: Object.fromEntries(Object.keys(LIMITS).map((k) => [k, modelFor(k)])),
+      limits: LIMITS,
+      used: Object.fromEntries(Object.keys(LIMITS).map((k) => [k, used[k]?.count || 0])),
+    })
   }
   if (!LIMITS[action]) return json({ error: 'Acción desconocida.' }, 400)
   if (!hasAiKey()) return json({ error: 'Falta conectar la llave de IA en Supabase (secreto ANTHROPIC_API_KEY).', code: 'no_key' }, 503)
-  if ((used[action]?.count || 0) >= LIMITS[action]) return json({ error: `Llegaste al límite de hoy (${LIMITS[action]}). Mañana seguimos.`, code: 'limit' }, 429)
+  if (!diag && (used[action]?.count || 0) >= LIMITS[action]) return json({ error: `Llegaste al límite de hoy (${LIMITS[action]}). Mañana seguimos.`, code: 'limit' }, 429)
 
+  const model = diag && body.model ? String(body.model) : modelFor(action)
+  const t0 = Date.now()
   try {
     let result
     let usage
@@ -72,6 +89,7 @@ Deno.serve(async (req) => {
         messages: [...history, { role: 'user', content: text }],
         effort: 'low',
         maxTokens: 8000,
+        model,
       })
       result = { reply: res.text || '…' }
       usage = res.usage
@@ -92,6 +110,7 @@ Deno.serve(async (req) => {
         effort: 'medium',
         maxTokens: 8000,
         schema: SCHEMAS.food,
+        model,
       })
       result = res.data
       usage = res.usage
@@ -104,15 +123,17 @@ Deno.serve(async (req) => {
         effort: 'low',
         maxTokens: 8000,
         schema: SCHEMAS.english,
+        model,
       })
       result = res.data
       usage = res.usage
     } else if (action === 'coach') {
-      const out = await generateCoach(admin, user.id, settings, days, key, hour)
+      const out = await generateCoach(admin, user.id, settings, days, key, hour, { store: !diag, model })
       result = out.note
       usage = out.usage
     }
-    await admin.rpc('ai_bump', { p_user: user.id, p_day: key, p_kind: action, p_in: usage?.input || 0, p_out: usage?.output || 0 })
+    await admin.rpc('ai_bump', { p_user: user.id, p_day: key, p_kind: diag ? `diag_${action}` : action, p_in: usage?.input || 0, p_out: usage?.output || 0 })
+    if (diag) return json({ result, usage, model, ms: Date.now() - t0 })
     return json(result)
   } catch (e) {
     console.error('ai', action, e?.status, e?.message)

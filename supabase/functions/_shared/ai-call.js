@@ -3,6 +3,8 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0'
 
 export const AI_MODEL = Deno.env.get('AI_MODEL') || 'claude-opus-5-5'
 export const hasAiKey = () => Boolean(Deno.env.get('ANTHROPIC_API_KEY'))
+/** Modelo por función: AI_MODEL_CHAT, AI_MODEL_FOOD, AI_MODEL_ENGLISH, AI_MODEL_COACH (o AI_MODEL). */
+export const modelFor = (action) => Deno.env.get(`AI_MODEL_${String(action).toUpperCase()}`) || AI_MODEL
 
 let client = null
 const getClient = () => (client ??= new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY'), maxRetries: 2, timeout: 120_000 }))
@@ -18,16 +20,16 @@ export class AiError extends Error {
  * Una llamada a Claude. Con `schema` devuelve JSON validado (structured outputs).
  * Respaldo automático en el servidor si el modelo declina (fallbacks: "default").
  */
-export async function askClaude({ system, messages, effort = 'medium', maxTokens = 8000, schema }) {
+export async function askClaude({ system, messages, effort = 'medium', maxTokens = 8000, schema, model = AI_MODEL }) {
   const params = {
-    model: AI_MODEL,
+    model,
     max_tokens: maxTokens,
     system,
     messages,
     output_config: { effort, ...(schema ? { format: { type: 'json_schema', schema } } : {}) },
   }
   // Haiku no tiene respaldo en el servidor
-  if (!AI_MODEL.startsWith('claude-haiku')) {
+  if (!model.startsWith('claude-haiku')) {
     params.betas = ['server-side-fallback-2026-07-01']
     params.fallbacks = 'default'
   }
@@ -44,6 +46,10 @@ export async function askClaude({ system, messages, effort = 'medium', maxTokens
   const usage = {
     input: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0),
     output: u.output_tokens || 0,
+    uncached: u.input_tokens || 0,
+    cacheRead: u.cache_read_input_tokens || 0,
+    cacheWrite: u.cache_creation_input_tokens || 0,
+    thinking: u.output_tokens_details?.thinking_tokens ?? null,
   }
   let data = null
   if (schema) {
