@@ -4,7 +4,7 @@ Todo es **gratis** y **no necesitas dejar nada encendido**:
 
 | Pieza | Dónde vive | Para qué |
 |---|---|---|
-| La app | Netlify (hosting gratis) | La abres e instalas desde Chrome |
+| La app | GitHub Pages: **https://nicoelmaster.github.io/indomable/** | La abres e instalas desde Chrome |
 | Tus datos y el login | Supabase (plan Free) | Se guarda todo en la nube, por usuario y con contraseña |
 | Los recordatorios | Supabase (función + reloj cada hora) | Te avisa lo que te falta aunque la app esté cerrada |
 
@@ -32,15 +32,13 @@ Todo es **gratis** y **no necesitas dejar nada encendido**:
    ```
 
    El script guarda las llaves secretas en Supabase, publica la función de recordatorios, configura la app y genera `supabase/cron.sql`.
-8. **SQL Editor** → pega el archivo generado `supabase/cron.sql` → **Run**. Así se programa el aviso cada hora.
+8. Programa el aviso cada hora: `npx supabase db query --remote=TU_PROJECT_REF --file supabase/cron.sql --yes` (o pega `supabase/cron.sql` en el SQL Editor).
 
-## Parte B · Publicar la app (5 minutos)
+> ✅ Todo esto ya quedó hecho para tu proyecto `indomable` el 29 de diciembre. Solo repítelo si algún día creas otro proyecto.
 
-1. Entra a **app.netlify.com** → crea tu cuenta.
-2. **Add new site → Deploy manually** → arrastra la carpeta **`dist`** del proyecto.
-3. Te da un link tipo `https://algo.netlify.app`. En *Site configuration → Change site name* puedes ponerle, por ejemplo, `indomable-tuNombre`.
+## Parte B · Publicar la app
 
-Cada vez que cambiemos algo: `npm run build` y vuelves a arrastrar `dist` en *Deploys*.
+La app está en el repositorio **github.com/NicoElMaster/indomable**. Cada `git push` a `main` la vuelve a publicar sola en GitHub Pages (pestaña *Actions* del repositorio para ver el progreso). No hay nada que arrastrar.
 
 ## Parte C · Instalarla en tu Android
 
