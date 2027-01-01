@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, hasCloud } from './supabase'
-import { mergeSettings, computeStats, dayItems } from '@shared/rules.js'
+import { mergeSettings, computeStats, dayItems, stampGoals } from '@shared/rules.js'
 import { todayKey } from '@shared/dates.js'
 import { setBadge } from './push'
 import { setSoundEnabled } from './sound'
@@ -172,6 +172,8 @@ export function StoreProvider({ session, children }) {
     setState((st) => {
       const draft = structuredClone(st.days[key] || {})
       fn(draft)
+      // El día guarda sus metas: hoy siempre con las actuales; un día pasado solo si no tenía
+      if (key === todayKey() || !draft.goals) draft.goals = stampGoals(st.settings, key)
       draft._u = Date.now()
       return {
         ...st,
@@ -186,7 +188,18 @@ export function StoreProvider({ session, children }) {
       const draft = structuredClone(st.settings)
       fn(draft)
       draft._u = Date.now()
-      return { ...st, settings: draft, dirtySettings: true }
+      // Si cambió una meta, el día de hoy se actualiza con ella (los días pasados no)
+      const k = todayKey()
+      const cur = st.days[k]
+      const goals = cur ? stampGoals(draft, k) : null
+      if (!cur || JSON.stringify(goals) === JSON.stringify(cur.goals)) return { ...st, settings: draft, dirtySettings: true }
+      return {
+        ...st,
+        settings: draft,
+        dirtySettings: true,
+        days: { ...st.days, [k]: { ...cur, goals, _u: Date.now() } },
+        dirtyDays: st.dirtyDays.includes(k) ? st.dirtyDays : [...st.dirtyDays, k],
+      }
     })
   }, [])
 

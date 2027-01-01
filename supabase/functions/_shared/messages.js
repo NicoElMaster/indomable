@@ -1,5 +1,5 @@
 // Arma el recordatorio que se envía a cierta hora (o null si no toca enviar nada).
-import { dayItems, computeStats, fmtL, weekStats, mondayOf } from './rules.js'
+import { dayItems, computeStats, fmtL, weekStats, mondayOf, budgetOf } from './rules.js'
 import { getWorkout } from './plan.js'
 import { addDays, diffDays, weekday } from './dates.js'
 import { quoteOfDay, randomQuote } from './quotes.js'
@@ -26,7 +26,11 @@ export function buildMessage(settings, days, key, hour) {
     if (plan) parts.push(plan.kind === 'rest' ? '😴 Hoy toca descanso' : `🥋 Hoy: ${plan.short}`)
     if (dow === 0) parts.push(settings.digitalSunday ? '⛪ Domingo: iglesia y día sin redes ni juegos' : '⛪ Domingo: no olvides ir a la iglesia')
     if (dow === 1) parts.push('⚖️ Es lunes: pésate en ayunas')
-    if (key.endsWith('-01')) parts.push('📸 Primer día del mes: toma tu foto de progreso')
+    if (key.endsWith('-01')) {
+      parts.push('📸 Primer día del mes: toma tu foto de progreso')
+      const b = budgetOf(settings, key.slice(0, 7))
+      parts.push(b ? `💸 Presupuesto del mes: $${b.toLocaleString('es-CO')}. ¿Lo ajustas?` : '💸 Nuevo mes: define tu presupuesto de gastos')
+    }
     parts.push(`“${q.t}” — ${q.a}`)
     return {
       title: started ? `☀️ Día ${diffDays(settings.challengeStart, key) + 1} · racha ${streak} 🔥` : '☀️ A ganar el día',

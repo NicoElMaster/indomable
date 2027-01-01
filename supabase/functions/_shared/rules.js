@@ -15,6 +15,7 @@ export const DEFAULT_HABITS = [
   { id: 'sleep', name: 'Dormir 7–8 h', short: 'Dormir', detail: 'Se marca solo con el registro de sueño', icon: 'sleep', active: true },
   { id: 'clean', name: 'Comer limpio', short: 'Comer limpio', detail: 'Sin azúcar añadida ni chatarra', icon: 'clean', active: true },
   { id: 'flex', name: 'Flexibilidad 10 min', short: 'Flexibilidad', detail: 'Cadera y piernas para tus patadas', icon: 'flex', active: true },
+  { id: 'wordsearch', name: 'Sopa de letras', short: 'Sopa de letras', detail: 'Una al día para entrenar la mente', icon: 'wordsearch', since: '2027-01-02', active: true },
   { id: 'gratitude', name: 'Gratitud y reflexión', short: 'Gratitud', detail: 'Cierre del día: 3 gracias y una reflexión', icon: 'gratitude', active: true },
 ]
 
@@ -26,6 +27,10 @@ export const DEFAULT_SETTINGS = {
   waterGoal: 3000,
   glass: 250,
   proteinGoal: 140,
+  kcalGoal: 2200,
+  kcalTrack: true,
+  kcalSince: '2027-01-02',
+  body: {},
   studyAiGoal: 60,
   studyEnGoal: 60,
   socialLimit: 60,
@@ -34,6 +39,7 @@ export const DEFAULT_SETTINGS = {
   wakeGoal: '06:00',
   bible: { pos: 0, goal: 3 },
   savings: { goal: 1000000 },
+  budgets: { '2027-01': 1000000 },
   startWeight: 70,
   goalWeight: 63,
   belt: 'rojo-negra',
@@ -59,6 +65,8 @@ export function mergeSettings(s = {}) {
   out.shop = { owned: s.shop?.owned || [], equipped: s.shop?.equipped || {} }
   out.bible = { ...DEFAULT_SETTINGS.bible, ...(s.bible || {}) }
   out.savings = { ...DEFAULT_SETTINGS.savings, ...(s.savings || {}) }
+  out.budgets = { ...DEFAULT_SETTINGS.budgets, ...(s.budgets || {}) }
+  out.body = { ...(s.body || {}) }
   let habits = Array.isArray(s.habits) && s.habits.length ? s.habits.map((h) => ({ ...(DEFAULT_HABITS.find((d) => d.id === h.id) || {}), ...h })) : DEFAULT_HABITS
   // Hábitos nuevos que aún no estén en tus ajustes (se agregan en su orden por defecto)
   for (const [i, d] of DEFAULT_HABITS.entries()) {
@@ -78,17 +86,64 @@ export function mergeSettings(s = {}) {
 }
 
 /** ¿El hábito aplica ese día? (p. ej., iglesia solo domingo) */
-export const isHabitToday = (h, key) => !Array.isArray(h.days) || h.days.includes(weekday(key))
+export const isHabitToday = (h, key) => (!h.since || key >= h.since) && (!Array.isArray(h.days) || h.days.includes(weekday(key)))
 
 /** Límite de redes/juegos para el día (domingo digital = 0). */
 export const limitFor = (s, kind, key) => (s.digitalSunday && weekday(key) === 0 ? 0 : kind === 'social' ? s.socialLimit : s.gamesLimit)
+
+// ---------- Comida ----------
+export const foodList = (day) => (Array.isArray(day?.food) ? day.food : [])
+/** Proteína del día: lo registrado rápido (antes) + lo de cada comida. */
+export const proteinOf = (day = {}) => Math.round((day.protein || 0) + foodList(day).reduce((a, f) => a + (Number(f.p) || 0), 0))
+export const kcalOf = (day = {}) => Math.round(foodList(day).reduce((a, f) => a + (Number(f.kcal) || 0), 0))
+/** ¿Cumplió las calorías? Registró algo, hizo el check-in y no se pasó del máximo. */
+export const kcalDone = (day = {}, s) => day.foodOk === true && foodList(day).length > 0 && kcalOf(day) <= s.kcalGoal
+
+// ---------- Gastos ----------
+export const spendList = (day) => (Array.isArray(day?.spend) ? day.spend : [])
+/** Total gastado en un mes ("2027-01"). */
+export const monthSpend = (days, month) =>
+  Object.keys(days)
+    .filter((k) => k.startsWith(month))
+    .reduce((a, k) => a + spendList(days[k]).reduce((x, e) => x + (Number(e.amt) || 0), 0), 0)
+/** Presupuesto de un mes: el que definiste para ese mes (o null si falta). */
+export const budgetOf = (s, month) => (s.budgets && s.budgets[month] > 0 ? s.budgets[month] : null)
+
+// ---------- Metas guardadas en cada día ----------
+// Cada día guarda las metas con que se vivió. Así, si luego cambias una meta
+// o agregas un hábito, los días pasados no cambian y la racha no se rompe sola.
+const GOAL_KEYS = ['waterGoal', 'proteinGoal', 'studyAiGoal', 'studyEnGoal', 'socialLimit', 'gamesLimit', 'kcalGoal', 'kcalTrack', 'wakeGoal', 'digitalSunday']
+export function stampGoals(s, key) {
+  const g = {}
+  for (const k of GOAL_KEYS) if (s[k] !== undefined) g[k] = s[k]
+  g.bibleGoal = s.bible?.goal || 3
+  g.habits = (s.habits || []).filter((h) => h.active && isHabitToday(h, key)).map((h) => h.id)
+  return g
+}
+/** Ajustes que valen para un día: los guardados en el día por encima de los actuales. */
+export function settingsFor(day, s) {
+  const g = day?.goals
+  if (!g || typeof g !== 'object') return s
+  const out = { ...s }
+  for (const k of GOAL_KEYS) if (g[k] !== undefined) out[k] = g[k]
+  if (g.bibleGoal) out.bible = { ...(s.bible || {}), goal: g.bibleGoal }
+  if (Array.isArray(g.habits)) {
+    out.habits = g.habits
+      .map((id) => (s.habits || []).find((h) => h.id === id) || DEFAULT_HABITS.find((h) => h.id === id))
+      .filter(Boolean)
+      .map((h) => ({ ...h, active: true, since: undefined }))
+  }
+  return out
+}
+/** Hábitos que cuentan ese día. */
+export const habitsFor = (day, s, key) => settingsFor(day, s).habits.filter((h) => h.active && isHabitToday(h, key))
 
 const toMin = (hhmm) => {
   const [h, m] = String(hhmm || '').split(':').map(Number)
   return Number.isFinite(h) ? h * 60 + (m || 0) : null
 }
 
-export const HABIT_EMOJI = { read: '📖', meditate: '🧘', pray: '🙏', church: '⛪', kind: '🤝', nophone: '📵', early: '🌅', sleep: '😴', clean: '🥗', flex: '🤸', gratitude: '📓', custom: '✨' }
+export const HABIT_EMOJI = { read: '📖', meditate: '🧘', pray: '🙏', church: '⛪', kind: '🤝', nophone: '📵', early: '🌅', sleep: '😴', clean: '🥗', flex: '🤸', wordsearch: '🔤', gratitude: '📓', custom: '✨' }
 
 export const fmtL = (ml) => `${(ml / 1000).toLocaleString('es-CO', { maximumFractionDigits: 2 })} L`
 
@@ -105,18 +160,25 @@ function habitDone(h, day, s) {
   if (h.id === 'sleep' && day.sleep) return (sleepHours(day.sleep) || 0) >= 7
   if (h.id === 'early' && day.sleep?.wake) return toMin(day.sleep.wake) <= toMin(s.wakeGoal)
   if (h.id === 'read' && day.bible?.n) return day.bible.n >= (s.bible?.goal || 3)
+  if (h.id === 'wordsearch') return !!(day.habits?.wordsearch || day.ws?.done)
   return !!day.habits?.[h.id]
 }
 
 /** Lista de tareas obligatorias de un día con su estado. */
-export function dayItems(day = {}, s, key) {
+export function dayItems(day = {}, s0, key) {
+  const s = settingsFor(day, s0)
   const items = []
   const add = (o) => items.push(o)
   const water = day.water || 0
   const L = (ml) => fmtL(Math.max(0, ml))
   add({ id: 'water', emoji: '💧', label: 'Agua', short: `${L(s.waterGoal - water)} de agua`, tiny: L(s.waterGoal - water), done: water >= s.waterGoal })
-  const prot = day.protein || 0
+  const prot = proteinOf(day)
   add({ id: 'protein', emoji: '🍗', label: 'Proteína', short: `${Math.max(0, s.proteinGoal - prot)} g de proteína`, tiny: `${Math.max(0, s.proteinGoal - prot)} g`, done: prot >= s.proteinGoal })
+  if (s.kcalTrack !== false && key >= (s.kcalSince || '')) {
+    const kc = kcalOf(day)
+    const over = kc > s.kcalGoal
+    add({ id: 'kcal', emoji: '🍽️', label: 'Calorías', short: over ? `Te pasaste ${kc - s.kcalGoal} kcal` : 'Registrar comidas', tiny: over ? 'Calorías' : 'Comidas', done: kcalDone(day, s), checkin: true })
+  }
   const ai = day.studyAi || 0
   const en = day.studyEn || 0
   add({ id: 'studyAi', emoji: '🧠', label: 'Estudio IA', short: `${Math.max(0, s.studyAiGoal - ai)} min de IA`, tiny: `IA ${Math.max(0, s.studyAiGoal - ai)}'`, done: ai >= s.studyAiGoal })
@@ -303,6 +365,9 @@ export const ACHIEVEMENTS = [
   { id: 'early7', icon: '🌅', name: 'Madrugador', desc: '7 días seguidos madrugando', test: (x) => x.streaks.early.best >= 7 },
   { id: 'deeds30', icon: '🤝', name: 'Buen corazón', desc: '30 buenas acciones', test: (x) => x.totals.deeds >= 30 },
   { id: 'save50', icon: '🐷', name: 'Ahorrador', desc: 'La mitad de tu meta de ahorro', test: (x) => x.savingsGoal > 0 && x.totals.saved >= x.savingsGoal / 2 },
+  { id: 'kcal7', icon: '🍽️', name: 'Comida en línea', desc: '7 días seguidos dentro de tus calorías', test: (x) => x.streaks.kcal.best >= 7 },
+  { id: 'ws7', icon: '🔤', name: 'Mente ágil', desc: '7 sopas de letras seguidas', test: (x) => x.streaks.wordsearch.best >= 7 },
+  { id: 'budget1', icon: '💸', name: 'Mes en verde', desc: 'Cerraste un mes dentro del presupuesto', test: (x) => x.budgetOk >= 1 },
 ]
 
 /** Todas las estadísticas a partir de los días guardados. */
@@ -315,6 +380,7 @@ export function computeStats(days, s, today = todayKey()) {
   const d = (k) => days[k]
   const itemsCache = {}
   const itemsOf = (k) => (itemsCache[k] ??= dayItems(d(k) || {}, s, k))
+  const sf = (k) => settingsFor(d(k), s)
   const score = (k) => {
     if (!d(k)) return 0
     const it = itemsOf(k)
@@ -324,16 +390,18 @@ export function computeStats(days, s, today = todayKey()) {
   const streaks = {
     perfect: perfectStreak(minKey, today, (k) => score(k) === 1),
     nofap: runStreak(minKey, today, (k) => d(k)?.nofap === true),
-    water: runStreak(minKey, today, (k) => (d(k)?.water || 0) >= s.waterGoal),
-    protein: runStreak(minKey, today, (k) => (d(k)?.protein || 0) >= s.proteinGoal),
-    study: runStreak(minKey, today, (k) => (d(k)?.studyAi || 0) >= s.studyAiGoal && (d(k)?.studyEn || 0) >= s.studyEnGoal),
-    social: runStreak(minKey, today, (k) => d(k)?.socialOk === true && (d(k)?.social || 0) <= s.socialLimit),
-    games: runStreak(minKey, today, (k) => d(k)?.gamesOk === true && (d(k)?.games || 0) <= s.gamesLimit),
+    water: runStreak(minKey, today, (k) => (d(k)?.water || 0) >= sf(k).waterGoal),
+    protein: runStreak(minKey, today, (k) => proteinOf(d(k)) >= sf(k).proteinGoal),
+    study: runStreak(minKey, today, (k) => (d(k)?.studyAi || 0) >= sf(k).studyAiGoal && (d(k)?.studyEn || 0) >= sf(k).studyEnGoal),
+    social: runStreak(minKey, today, (k) => d(k)?.socialOk === true && (d(k)?.social || 0) <= limitFor(sf(k), 'social', k)),
+    games: runStreak(minKey, today, (k) => d(k)?.gamesOk === true && (d(k)?.games || 0) <= limitFor(sf(k), 'games', k)),
     sleep: runStreak(minKey, today, (k) => (sleepHours(d(k)?.sleep) || 0) >= 7),
     church: runStreak(minKey, today, (k) => (weekday(k) !== 0 ? null : !!d(k)?.habits?.church)),
-    early: runStreak(minKey, today, (k) => (d(k)?.sleep?.wake ? toMin(d(k).sleep.wake) <= toMin(s.wakeGoal) : !!d(k)?.habits?.early)),
+    early: runStreak(minKey, today, (k) => (d(k)?.sleep?.wake ? toMin(d(k).sleep.wake) <= toMin(sf(k).wakeGoal) : !!d(k)?.habits?.early)),
     kind: runStreak(minKey, today, (k) => !!d(k)?.habits?.kind),
-    bible: runStreak(minKey, today, (k) => (d(k)?.bible?.n || 0) >= (s.bible?.goal || 3)),
+    bible: runStreak(minKey, today, (k) => (d(k)?.bible?.n || 0) >= (sf(k).bible?.goal || 3)),
+    kcal: runStreak(minKey, today, (k) => (k < (s.kcalSince || '') ? null : kcalDone(d(k) || {}, sf(k)))),
+    wordsearch: runStreak(minKey, today, (k) => (k < '2027-01-02' ? null : !!(d(k)?.habits?.wordsearch || d(k)?.ws?.done))),
     workout: runStreak(minKey, today, (k) => {
       const plan = getWorkout(k, s)
       if (!plan?.required) return null
@@ -344,7 +412,7 @@ export function computeStats(days, s, today = todayKey()) {
   let xp = 0
   let earned = 0
   let perfectTotal = 0
-  const totals = { studyMin: 0, aiMin: 0, enMin: 0, waterMl: 0, proteinG: 0, cleanDays: 0, sessions: 0, lessons: 0, poomsae: 0, deeds: 0, saved: 0, avoided: 0, churchDays: 0 }
+  const totals = { studyMin: 0, aiMin: 0, enMin: 0, waterMl: 0, proteinG: 0, cleanDays: 0, sessions: 0, lessons: 0, poomsae: 0, deeds: 0, saved: 0, avoided: 0, churchDays: 0, puzzles: 0, meals: 0 }
   for (const k of keys) {
     if (!inRange(k)) continue
     const day = d(k)
@@ -355,7 +423,9 @@ export function computeStats(days, s, today = todayKey()) {
     totals.aiMin += day.studyAi || 0
     totals.enMin += day.studyEn || 0
     totals.waterMl += day.water || 0
-    totals.proteinG += day.protein || 0
+    totals.proteinG += proteinOf(day)
+    totals.meals += foodList(day).length
+    if (day.ws?.done || day.habits?.wordsearch) totals.puzzles++
     totals.lessons += day.lessons || 0
     totals.poomsae += Object.values(day.poomsae || {}).reduce((a, b) => a + b, 0)
     if (day.nofap === true) totals.cleanDays++
@@ -381,9 +451,13 @@ export function computeStats(days, s, today = todayKey()) {
     return !plan.required || isWorkoutDone(days[k]?.workout, plan)
   })
 
+  // Meses cerrados dentro del presupuesto
+  const month = today.slice(0, 7)
+  const budgetOk = Object.keys(s.budgets || {}).filter((m) => m < month && budgetOf(s, m) && keys.some((k) => k.startsWith(m)) && monthSpend(days, m) <= budgetOf(s, m)).length
+
   const level = levelFor(xp)
   const coins = Math.max(0, earned - coinsSpent(s.shop?.owned))
-  const base = { streaks, xp, coins, earned, level, perfectTotal, totals, weights, lastWeight, lostKg, reachedGoal, preseasonDone, biblePos: s.bible?.pos || 0, savingsGoal: s.savings?.goal || 0 }
+  const base = { streaks, xp, coins, earned, level, perfectTotal, totals, weights, lastWeight, lostKg, reachedGoal, preseasonDone, biblePos: s.bible?.pos || 0, savingsGoal: s.savings?.goal || 0, budgetOk }
   const achievements = ACHIEVEMENTS.map((a) => ({ id: a.id, icon: a.icon, name: a.name, desc: a.desc, unlocked: !!a.test(base) }))
   return { ...base, achievements, score, itemsOf, minKey }
 }

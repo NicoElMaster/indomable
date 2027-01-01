@@ -76,7 +76,7 @@ La IA corre en tu Supabase con **tu** llave de Anthropic: nunca se guarda en la 
 Qué hace la IA:
 
 - **💬 Chat con Kihap** (botón en Hoy): conoce tu día, rachas, peso, rodilla, plan y torneos.
-- **📸 Foto del plato** (hoja de Proteína): estima la proteína y te deja sumarla con un toque.
+- **🍽️ Lo que comí** (ficha Comida): con una **foto** o **escribiendo** lo que comiste, Kihap calcula las calorías, la proteína, los carbohidratos y la grasa de cada alimento. Eliges qué sumar, la porción (½, ×1, ×1½, ×2) y la comida del día.
 - **✍️ Práctica de inglés** (Tarjeta del día): corrige tu frase con la palabra del día. +10 XP (hasta 3 al día).
 - **🧠 Coach semanal** (Progreso): 3 ajustes concretos con tus números. Se genera solo el domingo en la noche y llega en la notificación del resumen.
 
@@ -85,11 +85,11 @@ Modelos y costo (medido el 29 de diciembre con llamadas reales):
 | Función | Modelo | Costo por uso |
 |---|---|---|
 | 💬 Chat | Claude Haiku 5.5 | ~US$0,0003 |
-| 📸 Foto del plato | Claude Haiku 5.5 | ~US$0,0007 |
+| 🍽️ Comida (foto o texto) | Claude Haiku 5.5 | ~US$0,0008 |
 | ✍️ Inglés | Claude Haiku 5.5 | ~US$0,0002 |
 | 🧠 Coach semanal | Claude Opus 5.5 | ~US$0,035 |
 
-Con uso diario (10 chats y 2 fotos al día, inglés diario y coach semanal) son **unos US$0,35 al mes**. Con todo en Opus serían unos US$6,30. Los límites diarios (40 chats, 15 fotos, 10 inglés, 3 coach) evitan sorpresas.
+Con uso diario (10 chats y 2 fotos al día, inglés diario y coach semanal) son **unos US$0,35 al mes**. Con todo en Opus serían unos US$6,30. Los límites diarios (40 chats, 25 análisis de comida, 10 inglés, 3 coach) evitan sorpresas.
 
 Los modelos se cambian con secretos en Supabase, sin tocar la app: `AI_MODEL` (por defecto para todo, hoy `claude-haiku-5-5`) y `AI_MODEL_COACH` (hoy `claude-opus-5-5`). Para dejar todo en Haiku y bajar a unos US$0,16 al mes, cambia `AI_MODEL_COACH` a `claude-haiku-5-5`.
 
@@ -98,6 +98,11 @@ Los modelos se cambian con secretos en Supabase, sin tocar la app: `AI_MODEL` (p
 ## Cómo funciona el reto
 
 - **Racha indomable 🔥**: días seguidos con el 100 % cumplido: agua, proteína, 1 hora de IA, 1 hora de inglés, entreno del día, hábitos y los check-ins de NoFap, redes y videojuegos.
+- **🍽️ Comida y calorías**: registra todo lo que comes (con IA, con los alimentos rápidos, con “lo de siempre” o a mano). Tu máximo del día está en Perfil → Metas diarias, que tiene una **calculadora** (estatura, edad y entreno) para bajar ~0,5 kg por semana. Para la racha: toca **“Registré todo lo que comí”** y no te pases del máximo. La proteína se suma sola desde lo que registras.
+- **💸 Gastos del mes**: anota cada gasto con su categoría. Enero arranca con un presupuesto de $1.000.000; **cada mes defines el nuevo** (la app te lo pide el día 1). Ves cuánto te queda, cuánto puedes gastar por día y en qué se va la plata.
+- **🔤 Sopa de letras**: un hábito nuevo con una sopa distinta cada día (taekwondo, inglés, Biblia, IA, virtudes o comida sana). Desliza sobre la palabra o toca la primera y la última letra. Si la haces en papel, márcala igual.
+- **Calorías y sopa de letras cuentan para la racha desde el 2 de enero**, para no cambiar tu día 1.
+- **Tus días guardan sus metas**: si cambias una meta o agregas un hábito, cuenta desde ese día; los días que ya pasaron no cambian y la racha no se rompe sola.
 - **Domingos ⛪**: ir a la iglesia es obligatorio para que el domingo cuente, y es **domingo digital**: la meta de redes y videojuegos es 0 minutos (se puede apagar en Perfil → Crecimiento).
 - **Protector 🧊**: cada 7 días perfectos seguidos ganas uno (máximo 2). Si fallas un día, se gasta solo y tu racha sigue. No aplica a NoFap.
 - **Niveles ⭐ y monedas 🪙**: 10 XP y 1 moneda por tarea; +50 XP y +10 monedas por día perfecto; bonus por la tarjeta del día, lecciones de coreano y diario de clase. Las monedas compran accesorios para Kihap en Perfil.

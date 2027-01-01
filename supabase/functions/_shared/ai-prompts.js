@@ -1,6 +1,6 @@
 // Prompts de Kihap y resumen de los datos del atleta para la IA (Claude).
 // Puro JS: se puede probar con Node.
-import { dayItems, computeStats, sleepHours, weightTrend, weekStats, mondayOf } from './rules.js'
+import { dayItems, computeStats, sleepHours, weightTrend, weekStats, mondayOf, settingsFor, proteinOf, kcalOf, foodList, monthSpend, budgetOf } from './rules.js'
 import { getWorkout, isWorkoutDone, KIND_LABEL } from './plan.js'
 import { beltById } from './belts.js'
 import { addDays, diffDays, weekday } from './dates.js'
@@ -10,16 +10,17 @@ import { virtueOf } from './virtues.js'
 const DOW = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
 // Límites diarios por función (para controlar el costo)
-export const LIMITS = { chat: 40, food: 15, english: 10, coach: 3 }
+export const LIMITS = { chat: 40, food: 25, english: 10, coach: 3 }
 
 export const KIHAP_SYSTEM = `Eres Kihap, un tigre de taekwondo que entrena y acompaña a tu atleta dentro de la app Indomable. Hablas en español colombiano, cercano y con energía, como un sabeomnim joven: directo, práctico y sin sermones. Responde corto (unas 120 palabras como máximo, salvo que te pidan más), con pasos concretos y como mucho 2 emojis.
 
 Tu atleta en 2027:
 - Quiere bajar de 70 kg a menos de 63 kg sin perder rendimiento (categoría −63).
 - Asciende a cinturón negro en junio y entrena taekwondo mañana y tarde desde el 12 de enero.
-- Estudia IA e inglés 1 hora diaria cada uno, practica NoFap, limita redes y videojuegos a 1 hora (los domingos, cero) y cultiva hábitos: leer la Biblia (desde Génesis), meditar, orar, ir a la iglesia los domingos, una buena acción al día, la primera hora sin celular, madrugar, dormir 7–8 h, comer limpio, flexibilidad, gratitud y reflexión.
+- Estudia IA e inglés 1 hora diaria cada uno, practica NoFap, limita redes y videojuegos a 1 hora (los domingos, cero) y cultiva hábitos: leer la Biblia (desde Génesis), meditar, orar, ir a la iglesia los domingos, una buena acción al día, la primera hora sin celular, madrugar, dormir 7–8 h, comer limpio, flexibilidad, una sopa de letras, gratitud y reflexión.
+- Registra todo lo que come con sus calorías y tiene un máximo diario (viene en sus datos): ayúdalo a elegir comidas que lo llenen, con buena proteína, sin pasarse.
 - Es cristiano: puedes animarlo con la fe y la Biblia cuando venga al caso, con respeto y sin sermonear.
-- Quiere ser mejor persona: cada semana practica una virtud del taekwondo y está ahorrando dinero.
+- Quiere ser mejor persona: cada semana practica una virtud del taekwondo, está ahorrando dinero y lleva sus gastos del mes con un presupuesto.
 - Tiene tendinopatía rotuliana: prioriza isométricos, fuerza lenta y cardio de bajo impacto.
 
 Cómo ayudas:
@@ -47,7 +48,7 @@ export function buildContext(days, s, key, hour, daysBack = 7) {
   L.push(`Fecha: ${key} (${DOW[weekday(key)]}), hora local ${hour}:00.`)
   if (s.name) L.push(`Nombre: ${s.name}.`)
   L.push(key >= s.challengeStart ? `Día ${diffDays(s.challengeStart, key) + 1} del reto 2027.` : `El reto empieza el ${s.challengeStart} (ahora está probando la app).`)
-  L.push(`Metas diarias: agua ${s.waterGoal / 1000} L, proteína ${s.proteinGoal} g, IA ${s.studyAiGoal} min, inglés ${s.studyEnGoal} min, redes ≤ ${s.socialLimit} min, videojuegos ≤ ${s.gamesLimit} min${s.digitalSunday ? ' (domingos: 0)' : ''}, madrugar antes de las ${s.wakeGoal || '06:00'}. Peso: de ${s.startWeight} a ${s.goalWeight} kg.`)
+  L.push(`Metas diarias: agua ${s.waterGoal / 1000} L, proteína ${s.proteinGoal} g, calorías máx. ${s.kcalGoal} kcal, IA ${s.studyAiGoal} min, inglés ${s.studyEnGoal} min, redes ≤ ${s.socialLimit} min, videojuegos ≤ ${s.gamesLimit} min${s.digitalSunday ? ' (domingos: 0)' : ''}, madrugar antes de las ${s.wakeGoal || '06:00'}. Peso: de ${s.startWeight} a ${s.goalWeight} kg.`)
 
   const m = s.dojang || {}
   const taegeuk = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
@@ -56,6 +57,13 @@ export function buildContext(days, s, key, hour, daysBack = 7) {
   L.push(`Cinturón: ${beltById(s.belt).name}. Examen de ascenso: ${s.examDate} (faltan ${diffDays(key, s.examDate)} días). Poomsae Taegeuk dominados: ${mastered}/8, en práctica: ${learning}.`)
 
   L.push(`Hoy: ${items.length - pending.length}/${items.length} cumplido. Falta: ${pending.join(', ') || 'nada, día perfecto'}.`)
+  const food = foodList(day)
+  const sd = settingsFor(day, s)
+  L.push(`Comida hoy: ${kcalOf(day)} de ${sd.kcalGoal} kcal máximo, proteína ${proteinOf(day)} de ${sd.proteinGoal} g.${food.length ? ` Comió: ${food.map((f) => `${f.n} (${Math.round(f.kcal || 0)} kcal)`).join(', ').slice(0, 400)}.` : ' Aún no registra comidas.'}${day.foodOk ? ' Ya cerró su registro del día.' : ''}`)
+  const month = key.slice(0, 7)
+  const budget = budgetOf(s, month)
+  const spent = monthSpend(days, month)
+  L.push(budget ? `Gastos del mes: ${spent.toLocaleString('es-CO')} de ${budget.toLocaleString('es-CO')} COP de presupuesto (${Math.round((spent / budget) * 100)}%).` : `Gastos del mes: ${spent.toLocaleString('es-CO')} COP; aún no define el presupuesto de este mes.`)
   const v = virtueOf(key)
   L.push(`Virtud de la semana: ${v.name} (${v.ko}). Reto de hoy: ${v.challenge}${day.virtue ? ' (hecho)' : ''}`)
   const bpos = s.bible?.pos || 0
@@ -94,7 +102,8 @@ export function buildContext(days, s, key, hour, daysBack = 7) {
     const parts = [
       `${Math.round((it.filter((x) => x.done).length / it.length) * 100)}%`,
       `agua ${r1((d.water || 0) / 1000)} L`,
-      `prot ${d.protein || 0} g`,
+      `prot ${proteinOf(d)} g`,
+      foodList(d).length ? `${kcalOf(d)} kcal` : null,
       `IA ${d.studyAi || 0}/inglés ${d.studyEn || 0} min`,
       h ? `sueño ${r1(h)} h` : 'sueño ?',
       p?.required ? `entreno ${isWorkoutDone(d.workout, p) ? 'sí' : 'no'}` : 'descanso',
@@ -135,7 +144,22 @@ export function coachContext(days, s, key, hour) {
   const mon = mondayOf(key)
   const w = weekStats(days, s, mon, key)
   const prev = weekStats(days, s, addDays(mon, -7), key)
-  const header = `Semana actual (desde ${mon}): promedio ${Math.round(w.avg * 100)}%, ${w.perfect} días perfectos, ${w.sessions} entrenos, ${r1(w.study / 60)} h de estudio, ${w.clean} días NoFap. Semana anterior: promedio ${Math.round(prev.avg * 100)}%, ${prev.perfect} perfectos, ${prev.sessions} entrenos.`
+  let logged = 0
+  let kcal = 0
+  let over = 0
+  let spent = 0
+  for (let i = 0; i < 7; i++) {
+    const k = addDays(mon, i)
+    const d = days[k]
+    if (!d || k > key) continue
+    if (foodList(d).length) {
+      logged++
+      kcal += kcalOf(d)
+      if (kcalOf(d) > settingsFor(d, s).kcalGoal) over++
+    }
+    for (const e of d.spend || []) spent += Number(e.amt) || 0
+  }
+  const header = `Semana actual (desde ${mon}): promedio ${Math.round(w.avg * 100)}%, ${w.perfect} días perfectos, ${w.sessions} entrenos, ${r1(w.study / 60)} h de estudio, ${w.clean} días NoFap. Comida: ${logged} días registrados${logged ? `, promedio ${Math.round(kcal / logged)} kcal (máximo ${s.kcalGoal}), ${over} días por encima` : ''}. Gastos de la semana: ${spent.toLocaleString('es-CO')} COP. Semana anterior: promedio ${Math.round(prev.avg * 100)}%, ${prev.perfect} perfectos, ${prev.sessions} entrenos.`
   return { mon, text: `${header}\n${buildContext(days, s, key, hour, 14)}` }
 }
 
@@ -148,8 +172,8 @@ export const coachPrompt = (mon) =>
 - el foco principal de la semana que viene,
 - una alerta solo si hay algo de salud (rodilla, sueño o ritmo de peso); si no, deja la alerta vacía.`
 
-export const foodPrompt = ({ note, goal, current }) =>
-  `Esta es una foto de lo que voy a comer${note ? ` (nota: ${note})` : ''}. Identifica los alimentos y las porciones aproximadas, estima la proteína de cada uno y el total en gramos, las calorías aproximadas, si es una comida "limpia" para mi plan (sin azúcar añadida, fritos ni ultraprocesados) y dame un consejo de una línea para mi meta de proteína (${goal} g al día, hoy llevo ${current} g). Si la foto no es de comida, devuelve la lista vacía, 0 g y explícalo en el consejo.`
+export const foodPrompt = ({ note, text, kcalGoal, kcalNow, protGoal, protNow }) =>
+  `${text ? `Esto es lo que comí o voy a comer: "${text}".` : `Esta es una foto de lo que voy a comer${note ? ` (nota: ${note})` : ''}.`} Identifica cada alimento con su porción aproximada (si no la digo, usa una porción típica en Colombia) y estima para cada uno las calorías y los gramos de proteína, carbohidratos y grasa. Da también el total de calorías y de proteína, si es una comida "limpia" para mi plan (sin azúcar añadida, fritos ni ultraprocesados) y un consejo de una línea. Mi máximo es ${kcalGoal} kcal al día y hoy llevo ${kcalNow} kcal; mi meta de proteína es ${protGoal} g y llevo ${protNow} g. Si ${text ? 'el texto no describe comida' : 'la foto no es de comida'}, devuelve la lista vacía, los totales en 0 y explícalo en el consejo.`
 
 export const englishPrompt = ({ word, meaning, sentence }) =>
   `Practico inglés. La palabra del día es "${word}" (${meaning}). Mi frase: "${sentence}".
@@ -165,7 +189,7 @@ export const SCHEMAS = {
     ajustes: {
       type: 'array',
       items: obj({
-        area: { type: 'string', enum: ['entreno', 'rodilla', 'comida', 'agua', 'sueño', 'estudio', 'redes', 'juegos', 'nofap', 'hábitos', 'taekwondo', 'peso'] },
+        area: { type: 'string', enum: ['entreno', 'rodilla', 'comida', 'agua', 'sueño', 'estudio', 'redes', 'juegos', 'nofap', 'hábitos', 'taekwondo', 'peso', 'finanzas'] },
         accion: { type: 'string' },
         porque: { type: 'string' },
       }),
@@ -174,9 +198,19 @@ export const SCHEMAS = {
     alerta: { type: 'string' },
   }),
   food: obj({
-    alimentos: { type: 'array', items: obj({ nombre: { type: 'string' }, porcion: { type: 'string' }, proteina_g: { type: 'number' } }) },
-    proteina_g: { type: 'number' },
+    alimentos: {
+      type: 'array',
+      items: obj({
+        nombre: { type: 'string' },
+        porcion: { type: 'string' },
+        calorias: { type: 'number' },
+        proteina_g: { type: 'number' },
+        carbohidratos_g: { type: 'number' },
+        grasa_g: { type: 'number' },
+      }),
+    },
     calorias: { type: 'number' },
+    proteina_g: { type: 'number' },
     limpio: { type: 'boolean' },
     consejo: { type: 'string' },
     confianza: { type: 'string', enum: ['alta', 'media', 'baja'] },

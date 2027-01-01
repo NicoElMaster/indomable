@@ -2,7 +2,7 @@
 // IA de Kihap (Claude): chat, foto del plato, práctica de inglés y coach semanal.
 // Solo responde a la sesión del usuario (JWT de Supabase) y con límites diarios.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { mergeSettings } from '../_shared/rules.js'
+import { mergeSettings, settingsFor, kcalOf, proteinOf } from '../_shared/rules.js'
 import { zonedNow } from '../_shared/dates.js'
 import { KIHAP_SYSTEM, LIMITS, SCHEMAS, buildContext, englishPrompt, foodPrompt } from '../_shared/ai-prompts.js'
 import { AI_MODEL, askClaude, friendlyError, hasAiKey, modelFor } from '../_shared/ai-call.js'
@@ -95,16 +95,22 @@ Deno.serve(async (req) => {
       usage = res.usage
     } else if (action === 'food') {
       const image = String(body.image || '')
-      if (!image || image.length > 3_000_000) return json({ error: 'La foto no llegó bien. Intenta de nuevo.' }, 400)
+      const text = clip(body.text, 600).trim()
+      if (!text && (!image || image.length > 3_000_000)) return json({ error: image ? 'La foto no llegó bien. Intenta de nuevo.' : 'Cuéntame qué comiste.' }, 400)
+      const today = days[key] || {}
+      const sd = settingsFor(today, settings)
+      const prompt = foodPrompt({ note: clip(body.note, 200), text, kcalGoal: sd.kcalGoal, kcalNow: kcalOf(today), protGoal: sd.proteinGoal, protNow: proteinOf(today) })
       const res = await askClaude({
         system: [{ type: 'text', text: KIHAP_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [
           {
             role: 'user',
-            content: [
-              { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
-              { type: 'text', text: foodPrompt({ note: clip(body.note, 200), goal: settings.proteinGoal, current: days[key]?.protein || 0 }) },
-            ],
+            content: text
+              ? [{ type: 'text', text: prompt }]
+              : [
+                  { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
+                  { type: 'text', text: prompt },
+                ],
           },
         ],
         effort: 'medium',

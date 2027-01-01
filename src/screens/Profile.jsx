@@ -11,7 +11,8 @@ import { BELTS, beltById, nextBeltOf } from '@shared/belts.js'
 import { BOOKS, nextChapter, posOf } from '@shared/bible.js'
 import { play } from '../lib/sound'
 import Tiger from '../mascot/Tiger'
-import { Button, HABIT_COLORS, HABIT_ICONS, Stepper, Switch, Tile, celebrate, haptic, useToast } from '../components/ui'
+import { Button, HABIT_COLORS, HABIT_ICONS, Segmented, Stepper, Switch, Tile, celebrate, haptic, useToast } from '../components/ui'
+import { monthName } from '../components/budget'
 
 const field = 'w-full rounded-2xl border-2 border-line bg-white px-4 py-3 font-bold outline-none focus:border-chung'
 
@@ -185,6 +186,77 @@ function Reminders() {
   )
 }
 
+const ACTIVITY = [
+  { id: 'mod', label: '1 entreno', f: 1.55 },
+  { id: 'alta', label: 'Doble sesión', f: 1.725 },
+  { id: 'max', label: 'Muy intenso', f: 1.9 },
+]
+/** Calcula el máximo de calorías para bajar ~0,5 kg por semana. */
+function KcalCalculator() {
+  const { settings, updateSettings, stats } = useStore()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const b = settings.body || {}
+  const setB = (k) => (v) => updateSettings((d) => { d.body = { ...(d.body || {}), [k]: v } })
+  const w = stats.lastWeight || settings.startWeight
+  const h = Number(b.h) || 0
+  const age = Number(b.age) || 0
+  const act = ACTIVITY.find((a) => a.id === (b.act || 'alta'))
+  const bmr = h && age ? 10 * w + 6.25 * h - 5 * age + (b.sex === 'f' ? -161 : 5) : 0
+  const keep = Math.round((bmr * act.f) / 50) * 50
+  const cut = Math.max(1500, Math.round((bmr * act.f - 500) / 50) * 50)
+  const small = 'w-full rounded-xl border-2 border-line px-3 py-2 text-center font-black'
+  if (!open) {
+    return (
+      <button onClick={() => { haptic(); setOpen(true) }} className="-mt-1 text-left text-sm font-black text-chung">
+        🧮 ¿No sabes cuánto? Calcúlalo
+      </button>
+    )
+  }
+  return (
+    <div className="rounded-2xl bg-paper p-3">
+      <p className="mb-2 text-sm font-black">🧮 Calculadora · con tu peso de {w} kg</p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs font-extrabold text-muted">
+          Estatura (cm)
+          <input inputMode="numeric" value={b.h || ''} onChange={(e) => setB('h')(e.target.value.replace(/\D/g, '').slice(0, 3))} className={small} placeholder="175" />
+        </label>
+        <label className="text-xs font-extrabold text-muted">
+          Edad
+          <input inputMode="numeric" value={b.age || ''} onChange={(e) => setB('age')(e.target.value.replace(/\D/g, '').slice(0, 2))} className={small} placeholder="25" />
+        </label>
+      </div>
+      <div className="mt-2">
+        <Segmented options={[{ id: 'm', label: 'Hombre' }, { id: 'f', label: 'Mujer' }]} value={b.sex === 'f' ? 'f' : 'm'} onChange={setB('sex')} />
+      </div>
+      <div className="mt-2">
+        <Segmented options={ACTIVITY} value={act.id} onChange={setB('act')} />
+      </div>
+      {bmr > 0 ? (
+        <div className="mt-3 text-sm font-bold">
+          <p>Para mantener tu peso: <b>{keep.toLocaleString('es-CO')} kcal</b></p>
+          <p>Para bajar ~0,5 kg por semana: <b className="text-fire">{cut.toLocaleString('es-CO')} kcal</b></p>
+          <Button
+            color="orange"
+            small
+            className="mt-2 w-full"
+            onClick={() => {
+              updateSettings((d) => { d.kcalGoal = cut })
+              toast(`Tu máximo ahora es ${cut.toLocaleString('es-CO')} kcal`, '🍽️')
+              setOpen(false)
+            }}
+          >
+            Usar {cut.toLocaleString('es-CO')} kcal
+          </Button>
+          <p className="mt-2 text-[11px] text-muted">Es una estimación: ajústala con tu nutricionista o con lo que diga la báscula cada lunes.</p>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs font-bold text-muted">Escribe tu estatura y tu edad.</p>
+      )}
+    </div>
+  )
+}
+
 function BiblePosition() {
   const { settings, updateSettings } = useStore()
   const next = nextChapter(settings.bible?.pos || 0)
@@ -277,7 +349,7 @@ function WidgetSetup() {
 }
 
 export default function Profile() {
-  const { settings, updateSettings, session, sync, days, flush } = useStore()
+  const { settings, updateSettings, session, sync, days, flush, today } = useStore()
   const toast = useToast()
   const [newHabit, setNewHabit] = useState('')
   const set = (k) => (v) => updateSettings((d) => { d[k] = v })
@@ -340,6 +412,9 @@ export default function Profile() {
         <Row label="💧 Agua"><Stepper value={settings.waterGoal} onChange={set('waterGoal')} step={250} min={1000} max={6000} unit="ml" /></Row>
         <Row label="🥛 Vaso"><Stepper value={settings.glass} onChange={set('glass')} step={50} min={100} max={1000} unit="ml" /></Row>
         <Row label="🍗 Proteína"><Stepper value={settings.proteinGoal} onChange={set('proteinGoal')} step={5} min={40} max={300} unit="g" /></Row>
+        <Row label="🍽️ Calorías máx."><Stepper value={settings.kcalGoal} onChange={set('kcalGoal')} step={50} min={1200} max={4500} unit="kcal" /></Row>
+        <Row label="🔥 Calorías en la racha"><Switch checked={settings.kcalTrack !== false} onChange={set('kcalTrack')} /></Row>
+        <KcalCalculator />
         <Row label="🧠 IA"><Stepper value={settings.studyAiGoal} onChange={set('studyAiGoal')} step={5} min={5} max={240} unit="min" /></Row>
         <Row label="🇺🇸 Inglés"><Stepper value={settings.studyEnGoal} onChange={set('studyEnGoal')} step={5} min={5} max={240} unit="min" /></Row>
         <Row label="📱 Redes máx."><Stepper value={settings.socialLimit} onChange={set('socialLimit')} step={5} min={0} max={240} unit="min" /></Row>
@@ -360,6 +435,17 @@ export default function Profile() {
           <Stepper value={settings.bible?.goal || 3} onChange={(v) => updateSettings((d) => { d.bible = { ...(d.bible || {}), goal: v } })} step={1} min={1} max={20} />
         </Row>
         <BiblePosition />
+        <Row label={`💸 Presupuesto de ${monthName(today.slice(0, 7))}`}>
+          <input
+            inputMode="numeric"
+            value={(settings.budgets?.[today.slice(0, 7)] || 0).toLocaleString('es-CO')}
+            onChange={(e) => {
+              const v = Number(e.target.value.replace(/[^0-9]/g, '')) || 0
+              updateSettings((d) => { d.budgets = { ...(d.budgets || {}), [today.slice(0, 7)]: v } })
+            }}
+            className="w-36 rounded-xl border-2 border-line px-3 py-2 text-right font-black"
+          />
+        </Row>
         <Row label="🐷 Meta de ahorro">
           <input
             inputMode="numeric"
@@ -394,7 +480,7 @@ export default function Profile() {
             color="green"
             disabled={!newHabit.trim()}
             onClick={() => {
-              updateSettings((d) => { d.habits = [...d.habits, { id: `c${Date.now().toString(36)}`, name: newHabit.trim(), short: newHabit.trim().slice(0, 12), detail: '', icon: 'custom', active: true, custom: true }] })
+              updateSettings((d) => { d.habits = [...d.habits, { id: `c${Date.now().toString(36)}`, name: newHabit.trim(), short: newHabit.trim().slice(0, 12), detail: '', icon: 'custom', active: true, custom: true, since: today }] })
               setNewHabit('')
             }}
           >

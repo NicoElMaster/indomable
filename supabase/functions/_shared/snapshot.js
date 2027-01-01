@@ -1,5 +1,5 @@
 // Estado de ánimo de Kihap y datos para el widget de Android.
-import { dayItems, computeStats } from './rules.js'
+import { dayItems, computeStats, proteinOf, kcalOf } from './rules.js'
 import { getWorkout } from './plan.js'
 import { addDays } from './dates.js'
 import { QUOTES } from './quotes.js'
@@ -62,7 +62,9 @@ export function buildSnapshot(days, s, key, hour) {
     msg: m.msg,
     water: day.water || 0,
     waterGoal: s.waterGoal,
-    protein: day.protein || 0,
+    protein: proteinOf(day),
+    kcal: kcalOf(day),
+    kcalGoal: s.kcalGoal,
     proteinGoal: s.proteinGoal,
     level: stats.level.level,
     coins: stats.coins,

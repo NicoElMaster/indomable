@@ -26,6 +26,8 @@ const STREAKS = [
   { id: 'church', label: 'Iglesia', emoji: '⛪', color: '#8B5CF6' },
   { id: 'early', label: 'Madrugar', emoji: '🌅', color: '#F59E0B' },
   { id: 'kind', label: 'Buenas acciones', emoji: '🤝', color: '#F43F5E' },
+  { id: 'kcal', label: 'Calorías', emoji: '🍽️', color: '#FF7A45' },
+  { id: 'wordsearch', label: 'Sopa de letras', emoji: '🔤', color: '#6366F1' },
 ]
 const MONTHS_LONG = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -427,6 +429,8 @@ export default function Progress() {
             ['📖', settings.bible?.pos || 0, 'capítulos de la Biblia'],
             ['🤝', t.deeds, 'buenas acciones'],
             ['⛪', t.churchDays, 'domingos en la iglesia'],
+            ['🍽️', t.meals, 'comidas registradas'],
+            ['🔤', t.puzzles, 'sopas de letras'],
           ].map(([e, v, l]) => (
             <div key={l} className="rounded-2xl bg-paper p-3">
               <p className="text-xl font-black">{e} {v}</p>

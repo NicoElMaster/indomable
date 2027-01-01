@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Play, Square, Siren, Info } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { fmtL, limitFor, sleepHours } from '@shared/rules.js'
+import { fmtL, limitFor, settingsFor, sleepHours } from '@shared/rules.js'
 import { weekday } from '@shared/dates.js'
 import { play } from '../lib/sound'
 import { AnimatedNumber, Bar, Button, Chip, ProgressRing, Sheet, celebrate, haptic, useToast } from './ui'
-import FoodScan from './FoodScan'
 
 // ---------- Ficha base ----------
-function TrackTile({ emoji, color, title, value, sub, progress, done, onOpen, action, over }) {
+export function TrackTile({ emoji, color, title, value, sub, progress, done, onOpen, action, over }) {
   return (
     <motion.div
       role="button"
@@ -45,7 +44,7 @@ function TrackTile({ emoji, color, title, value, sub, progress, done, onOpen, ac
   )
 }
 
-const MiniBtn = ({ children, color, onClick }) => (
+export const MiniBtn = ({ children, color, onClick }) => (
   <motion.button
     whileTap={{ scale: 0.85 }}
     onClick={(e) => {
@@ -109,7 +108,8 @@ function useAdd(dateKey, field, goal, label, emoji) {
 }
 
 export function WaterTile({ dateKey }) {
-  const { days, settings } = useStore()
+  const { days, settings: current } = useStore()
+  const settings = settingsFor(days[dateKey], current)
   const [open, setOpen] = useState(false)
   const water = days[dateKey]?.water || 0
   const add = useAdd(dateKey, 'water', settings.waterGoal, 'Agua', '💧')
@@ -143,91 +143,6 @@ export function WaterTile({ dateKey }) {
           </div>
         </div>
         <div className="h-4" />
-      </Sheet>
-    </>
-  )
-}
-
-// ---------- Proteína ----------
-const FOODS = [
-  { id: 'huevo', emoji: '🥚', name: 'Huevo', g: 6 },
-  { id: 'pollo', emoji: '🍗', name: 'Pollo 100 g', g: 31 },
-  { id: 'atun', emoji: '🐟', name: 'Atún (lata)', g: 25 },
-  { id: 'batido', emoji: '🥤', name: 'Batido (scoop)', g: 24 },
-  { id: 'carne', emoji: '🥩', name: 'Carne 100 g', g: 26 },
-  { id: 'yogur', emoji: '🥛', name: 'Yogur griego', g: 10 },
-  { id: 'lentejas', emoji: '🫘', name: 'Lentejas (taza)', g: 18 },
-  { id: 'queso', emoji: '🧀', name: 'Queso (tajada)', g: 7 },
-  { id: 'leche', emoji: '🥛', name: 'Leche (vaso)', g: 8 },
-]
-
-export function ProteinTile({ dateKey }) {
-  const { days, settings, updateDay } = useStore()
-  const [open, setOpen] = useState(false)
-  const toast = useToast()
-  const prot = days[dateKey]?.protein || 0
-  const log = days[dateKey]?.proteinLog || []
-  const add = (f) => {
-    play('coin')
-    if (prot < settings.proteinGoal && prot + f.g >= settings.proteinGoal) {
-      celebrate()
-      toast('¡Proteína cumplida! +10 XP', '🍗')
-    }
-    updateDay(dateKey, (d) => {
-      d.protein = (d.protein || 0) + f.g
-      d.proteinLog = [...(d.proteinLog || []), `${f.id}:${f.g}`].slice(-30)
-    })
-  }
-  const undo = () =>
-    updateDay(dateKey, (d) => {
-      const [id, g] = String((d.proteinLog || []).pop() || '').split(':')
-      const grams = g ? Number(g) : FOODS.find((x) => x.id === id)?.g ?? 5
-      d.protein = Math.max(0, (d.protein || 0) - grams)
-    })
-  const emojiOf = (entry) => {
-    const id = String(entry).split(':')[0]
-    return id === 'foto' ? '📸' : FOODS.find((f) => f.id === id)?.emoji || '➕'
-  }
-  return (
-    <>
-      <TrackTile
-        emoji="🍗"
-        color="#FF7A45"
-        title="Proteína"
-        value={`${prot} / ${settings.proteinGoal} g`}
-        progress={prot / settings.proteinGoal}
-        done={prot >= settings.proteinGoal}
-        onOpen={() => setOpen(true)}
-        action={<MiniBtn color="#FF7A45" onClick={() => setOpen(true)}>+</MiniBtn>}
-      />
-      <Sheet open={open} onClose={() => setOpen(false)} title="🍗 Proteína">
-        <div className="mb-4 flex items-center gap-4">
-          <ProgressRing value={prot / settings.proteinGoal} size={96} stroke={11} color="#FF7A45" color2="#FFC93C">
-            <div className="text-center">
-              <p className="text-2xl leading-none font-black">{prot}</p>
-              <p className="text-[11px] font-bold text-muted">de {settings.proteinGoal} g</p>
-            </div>
-          </ProgressRing>
-          <div className="text-sm font-bold text-muted">
-            <p>Toca lo que comiste. Repártela en 4–5 comidas.</p>
-            <div className="mt-1 flex flex-wrap gap-1 text-lg">{log.slice(-12).map((entry, i) => <span key={i}>{emojiOf(entry)}</span>)}</div>
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {FOODS.map((f) => (
-            <motion.button key={f.id} whileTap={{ scale: 0.9 }} onClick={() => add(f)} className="tile flex flex-col items-center px-1 py-2.5">
-              <span className="text-3xl">{f.emoji}</span>
-              <span className="mt-1 text-[11px] leading-tight font-extrabold">{f.name}</span>
-              <span className="text-xs font-black text-[#FF7A45]">+{f.g} g</span>
-            </motion.button>
-          ))}
-        </div>
-        <FoodScan onAdd={(g) => add({ id: 'foto', g })} />
-        <div className="mt-3 grid grid-cols-3 gap-2 pb-3">
-          <Button color="orange" small onClick={() => add({ id: 'mas5', g: 5 })}>+5 g</Button>
-          <Button color="orange" small onClick={() => add({ id: 'mas10', g: 10 })}>+10 g</Button>
-          <Button variant="ghost" small onClick={undo} disabled={!log.length}>Deshacer</Button>
-        </div>
       </Sheet>
     </>
   )
@@ -275,7 +190,8 @@ const SUBJECTS = {
 
 export function StudyTile({ dateKey, subject }) {
   const sub = SUBJECTS[subject]
-  const { days, settings, updateDay, today } = useStore()
+  const { days, settings: current, updateDay, today } = useStore()
+  const settings = settingsFor(days[dateKey], current)
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [timer, now] = useTimer()
@@ -437,7 +353,8 @@ const LIMITS = {
 
 export function LimitTile({ dateKey, kind }) {
   const L = LIMITS[kind]
-  const { days, settings, updateDay } = useStore()
+  const { days, settings: current, updateDay } = useStore()
+  const settings = settingsFor(days[dateKey], current)
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const day = days[dateKey] || {}

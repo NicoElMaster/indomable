@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { dayItems, isHabitToday } from '@shared/rules.js'
+import { dayItems, habitsFor, settingsFor } from '@shared/rules.js'
 import { addDays, diffDays, longDate, shortDate } from '@shared/dates.js'
 import { getWorkout, FOCUS } from '@shared/plan.js'
 import { mascotState, brokeYesterday } from '@shared/snapshot.js'
@@ -13,12 +13,15 @@ import Tiger from '../mascot/Tiger'
 import { useMascot } from '../mascot/useMascot'
 import ExerciseImage from '../components/ExerciseImage'
 import { Bar, Button, Check, HABIT_COLORS, HABIT_ICONS, ProgressRing, Tile, celebrate, haptic, useToast } from '../components/ui'
-import { LimitTile, NoFapTile, ProteinTile, SleepTile, StudyTile, WaterTile } from '../components/trackers'
+import { LimitTile, NoFapTile, SleepTile, StudyTile, WaterTile } from '../components/trackers'
+import { FoodTile } from '../components/food'
+import { BudgetTile } from '../components/budget'
+import { WordSearchSheet, WordSearchTile } from '../components/WordSearch'
 import { ClassDiarySheet, DailyCardSheet, JournalSheet, PerfectDay, SosSheet } from '../components/sheets'
 import Chat from './Chat'
 import { BibleCard, BibleSheet, DevotionalCard, GoodDeedSheet, VirtueCard } from '../components/growth'
 
-const ANCHOR = { water: 'water', protein: 'protein', studyAi: 'study', studyEn: 'study', workout: 'workout', nofap: 'nofap', social: 'limits', games: 'limits' }
+const ANCHOR = { water: 'water', protein: 'food', kcal: 'food', studyAi: 'study', studyEn: 'study', workout: 'workout', nofap: 'nofap', social: 'limits', games: 'limits' }
 const scrollTo = (id) => document.getElementById(ANCHOR[id] || (id.startsWith('h:') ? 'habits' : id))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
 function MascotHero({ dateKey, items, plan, onChat }) {
@@ -182,11 +185,12 @@ function WorkoutHero({ dateKey, plan, onOpenPlan, onStart }) {
   )
 }
 
-function HabitsGrid({ dateKey, onJournal, onBible, onDeed }) {
-  const { days, settings, updateDay } = useStore()
+function HabitsGrid({ dateKey, onJournal, onBible, onDeed, onWord }) {
+  const { days, settings: current, updateDay } = useStore()
   const toast = useToast()
   const day = days[dateKey] || {}
-  const habits = settings.habits.filter((h) => h.active && isHabitToday(h, dateKey))
+  const settings = settingsFor(day, current)
+  const habits = habitsFor(day, current, dateKey)
   const items = dayItems(day, settings, dateKey)
   const isDone = (h) => items.find((i) => i.id === `h:${h.id}`)?.done
   const n = habits.filter(isDone).length
@@ -196,6 +200,7 @@ function HabitsGrid({ dateKey, onJournal, onBible, onDeed }) {
     if (h.id === 'gratitude') return onJournal()
     if (h.id === 'read' && (day.bible?.n || !isDone(h))) return onBible()
     if (h.id === 'kind') return onDeed()
+    if (h.id === 'wordsearch' && !day.habits?.wordsearch) return onWord()
     const next = !day.habits?.[h.id]
     updateDay(dateKey, (d) => {
       d.habits = { ...(d.habits || {}), [h.id]: next }
@@ -272,6 +277,7 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
   const [chat, setChat] = useState(false)
   const [bible, setBible] = useState(false)
   const [deed, setDeed] = useState(false)
+  const [word, setWord] = useState(false)
   useEffect(() => setViewKey(today), [today])
 
   const isToday = viewKey === today
@@ -355,16 +361,18 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div id="water"><WaterTile dateKey={viewKey} /></div>
-        <div id="protein"><ProteinTile dateKey={viewKey} /></div>
+        <div id="food"><FoodTile dateKey={viewKey} /></div>
         <div id="study"><StudyTile dateKey={viewKey} subject="studyAi" /></div>
         <StudyTile dateKey={viewKey} subject="studyEn" />
         <SleepTile dateKey={viewKey} />
         <div id="nofap"><NoFapTile dateKey={viewKey} onSos={() => setSos(true)} /></div>
         <div id="limits"><LimitTile dateKey={viewKey} kind="social" /></div>
         <LimitTile dateKey={viewKey} kind="games" />
+        <BudgetTile dateKey={viewKey} />
+        <WordSearchTile dateKey={viewKey} />
       </div>
 
-      <HabitsGrid dateKey={viewKey} onJournal={() => setJournal(true)} onBible={() => setBible(true)} onDeed={() => setDeed(true)} />
+      <HabitsGrid dateKey={viewKey} onJournal={() => setJournal(true)} onBible={() => setBible(true)} onDeed={() => setDeed(true)} onWord={() => setWord(true)} />
 
       <h2 className="px-1 pt-2 text-lg font-black">🌱 Crecer como persona</h2>
       <VirtueCard dateKey={viewKey} />
@@ -385,6 +393,7 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
       <JournalSheet open={journal} onClose={() => setJournal(false)} dateKey={viewKey} />
       <BibleSheet open={bible} onClose={() => setBible(false)} dateKey={viewKey} />
       <GoodDeedSheet open={deed} onClose={() => setDeed(false)} dateKey={viewKey} />
+      <WordSearchSheet open={word} onClose={() => setWord(false)} dateKey={viewKey} />
       <DailyCardSheet open={card} onClose={() => setCard(false)} dateKey={viewKey} />
       <PerfectDay open={perfect} onClose={() => setPerfect(false)} />
       <AnimatePresence>{chat && <Chat onClose={() => setChat(false)} />}</AnimatePresence>
