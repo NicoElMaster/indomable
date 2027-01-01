@@ -19,6 +19,7 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"https://odteqvdwmcfzwxuvogcw.supabase.co\"")
         buildConfigField("String", "SUPABASE_KEY", "\"sb_publishable_Gxhh5KKl0ZKiHheyzOHpBg_NbxieDnu\"")
         buildConfigField("String", "APP_URL", "\"https://nicoelmaster.github.io/indomable/\"")
+        buildConfigField("String", "REPO", "\"NicoElMaster/indomable\"")
     }
 
     buildFeatures { buildConfig = true }

@@ -2,6 +2,8 @@
 import { dayItems, computeStats } from './rules.js'
 import { getWorkout } from './plan.js'
 import { addDays } from './dates.js'
+import { QUOTES } from './quotes.js'
+import { virtueOf } from './virtues.js'
 
 /** Qué cara pone Kihap y qué te dice, según la hora y lo que llevas. */
 export function mascotState({ items, hour, plan, brokeYesterday }) {
@@ -38,9 +40,19 @@ export function buildSnapshot(days, s, key, hour) {
   const plan = getWorkout(key, s)
   const m = mascotState({ items, hour, plan, brokeYesterday: brokeYesterday(stats, days, s, key) })
   const p = stats.streaks.perfect
+  // frase corta del día para el widget
+  const shorts = QUOTES.filter((q) => q.t.length <= 75)
+  const [y, mo, dd] = key.split('-').map(Number)
+  const quote = shorts[(Math.floor(Date.UTC(y, mo - 1, dd) / 864e5) * 7919) % shorts.length]
+  const virtue = virtueOf(key)
   return {
-    v: 1,
+    v: 2,
     date: key,
+    name: s.name || '',
+    perfect: pending.length === 0,
+    pendingIcons: pending.slice(0, 4).map((i) => `${i.emoji} ${i.tiny}`),
+    quote: { t: quote.t, a: quote.a },
+    virtue: `${virtue.emoji} ${virtue.name}`,
     streak: p.cur,
     shields: p.shields,
     done: items.length - pending.length,

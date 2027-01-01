@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Play, Square, Siren, Info } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { fmtL, sleepHours } from '@shared/rules.js'
+import { fmtL, limitFor, sleepHours } from '@shared/rules.js'
+import { weekday } from '@shared/dates.js'
 import { play } from '../lib/sound'
 import { AnimatedNumber, Bar, Button, Chip, ProgressRing, Sheet, celebrate, haptic, useToast } from './ui'
 import FoodScan from './FoodScan'
@@ -441,7 +442,8 @@ export function LimitTile({ dateKey, kind }) {
   const [open, setOpen] = useState(false)
   const day = days[dateKey] || {}
   const used = day[L.field] || 0
-  const limit = settings[L.limitKey]
+  const limit = limitFor(settings, kind, dateKey)
+  const digital = settings.digitalSunday && weekday(dateKey) === 0
   const over = used > limit
   const ok = day[L.okField]
   const add = (m) => {
@@ -467,10 +469,10 @@ export function LimitTile({ dateKey, kind }) {
       <TrackTile
         emoji={L.emoji}
         color={L.color}
-        title={L.title}
-        value={`${used} / ${limit} min`}
+        title={digital ? `${L.title} · domingo` : L.title}
+        value={digital ? (used ? `${used} min 😬` : '0 min 🙌') : `${used} / ${limit} min`}
         sub={ok == null ? 'Falta el check-in' : ok && !over ? 'Check-in ✓' : 'Hoy te pasaste'}
-        progress={used / limit}
+        progress={digital ? (used ? 1 : 0) : used / limit}
         over={over}
         done={ok === true && !over}
         onOpen={() => setOpen(true)}
@@ -481,8 +483,8 @@ export function LimitTile({ dateKey, kind }) {
           <AnimatedNumber value={used} />
           <span className="text-lg text-muted"> / {limit} min</span>
         </p>
-        <p className={`mb-2 font-extrabold ${over ? 'text-hong' : 'text-muted'}`}>{over ? `Te pasaste ${used - limit} min` : `Te quedan ${limit - used} min`}</p>
-        <Bar value={used / limit} color={L.color} over={over} className="h-4" />
+        <p className={`mb-2 font-extrabold ${over ? 'text-hong' : 'text-muted'}`}>{digital ? (used ? 'Hoy es domingo digital: cero es la meta' : 'Domingo digital: hoy nada de esto 🙌') : over ? `Te pasaste ${used - limit} min` : `Te quedan ${limit - used} min`}</p>
+        <Bar value={digital ? (used ? 1 : 0) : used / limit} color={L.color} over={over} className="h-4" />
         <div className="mt-3 grid grid-cols-4 gap-2">
           {[5, 15, 30].map((m) => (
             <Button key={m} variant="ghost" small onClick={() => add(m)}>+{m}</Button>

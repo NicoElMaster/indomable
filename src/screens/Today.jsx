@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { dayItems } from '@shared/rules.js'
+import { dayItems, isHabitToday } from '@shared/rules.js'
 import { addDays, diffDays, longDate, shortDate } from '@shared/dates.js'
 import { getWorkout, FOCUS } from '@shared/plan.js'
 import { mascotState, brokeYesterday } from '@shared/snapshot.js'
@@ -16,6 +16,7 @@ import { Bar, Button, Check, HABIT_COLORS, HABIT_ICONS, ProgressRing, Tile, cele
 import { LimitTile, NoFapTile, ProteinTile, SleepTile, StudyTile, WaterTile } from '../components/trackers'
 import { ClassDiarySheet, DailyCardSheet, JournalSheet, PerfectDay, SosSheet } from '../components/sheets'
 import Chat from './Chat'
+import { BibleCard, BibleSheet, DevotionalCard, GoodDeedSheet, VirtueCard } from '../components/growth'
 
 const ANCHOR = { water: 'water', protein: 'protein', studyAi: 'study', studyEn: 'study', workout: 'workout', nofap: 'nofap', social: 'limits', games: 'limits' }
 const scrollTo = (id) => document.getElementById(ANCHOR[id] || (id.startsWith('h:') ? 'habits' : id))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -31,7 +32,7 @@ function MascotHero({ dateKey, items, plan, onChat }) {
     [items, hour, plan, dateKey, today, stats, days, settings],
   )
   const started = today >= settings.challengeStart
-  const dayLabel = started ? `Día ${diffDays(settings.challengeStart, today) + 1} de 365` : `Faltan ${diffDays(today, settings.challengeStart)} días para el reto`
+  const dayLabel = started ? `Día ${diffDays(settings.challengeStart, today) + 1} de 365` : (diffDays(today, settings.challengeStart) === 1 ? '¡Mañana empieza el reto!' : `Faltan ${diffDays(today, settings.challengeStart)} días para el reto`)
   const tap = () => {
     haptic(20)
     play('whoosh')
@@ -181,17 +182,20 @@ function WorkoutHero({ dateKey, plan, onOpenPlan, onStart }) {
   )
 }
 
-function HabitsGrid({ dateKey, onJournal }) {
+function HabitsGrid({ dateKey, onJournal, onBible, onDeed }) {
   const { days, settings, updateDay } = useStore()
   const toast = useToast()
   const day = days[dateKey] || {}
-  const habits = settings.habits.filter((h) => h.active)
+  const habits = settings.habits.filter((h) => h.active && isHabitToday(h, dateKey))
   const items = dayItems(day, settings, dateKey)
   const isDone = (h) => items.find((i) => i.id === `h:${h.id}`)?.done
   const n = habits.filter(isDone).length
   const toggle = (h) => {
     if (h.id === 'sleep' && day.sleep) return toast('Se marca con tu registro de sueño', '🌙')
-    if (h.id === 'gratitude' && !isDone(h)) return onJournal()
+    if (h.id === 'early' && day.sleep?.wake) return toast(`Se marca con tu hora de levantarte (meta ${settings.wakeGoal})`, '🌅')
+    if (h.id === 'gratitude') return onJournal()
+    if (h.id === 'read' && (day.bible?.n || !isDone(h))) return onBible()
+    if (h.id === 'kind') return onDeed()
     const next = !day.habits?.[h.id]
     updateDay(dateKey, (d) => {
       d.habits = { ...(d.habits || {}), [h.id]: next }
@@ -199,7 +203,10 @@ function HabitsGrid({ dateKey, onJournal }) {
     if (next) {
       play('check')
       if (n + 1 === habits.length) celebrate()
-      else toast(`${h.short || h.name} ✓ +10 XP`, '✨')
+      else if (h.id === 'church') {
+        celebrate()
+        toast('¡Bendecido domingo! ⛪ +10 XP', '🙏')
+      } else toast(`${h.short || h.name} ✓ +10 XP`, '✨')
     }
   }
   return (
@@ -263,6 +270,8 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
   const [card, setCard] = useState(false)
   const [perfect, setPerfect] = useState(false)
   const [chat, setChat] = useState(false)
+  const [bible, setBible] = useState(false)
+  const [deed, setDeed] = useState(false)
   useEffect(() => setViewKey(today), [today])
 
   const isToday = viewKey === today
@@ -335,7 +344,7 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
                 onClick={() => scrollTo(p.id)}
                 className="shrink-0 rounded-full border-2 border-line bg-white px-3 py-1.5 text-[13px] font-extrabold"
               >
-                {p.short}
+                {p.emoji} {p.short}
               </motion.button>
             ))}
           </AnimatePresence>
@@ -355,11 +364,27 @@ export default function Today({ onOpenPlan, onStart, goTo }) {
         <LimitTile dateKey={viewKey} kind="games" />
       </div>
 
-      <HabitsGrid dateKey={viewKey} onJournal={() => setJournal(true)} />
+      <HabitsGrid dateKey={viewKey} onJournal={() => setJournal(true)} onBible={() => setBible(true)} onDeed={() => setDeed(true)} />
+
+      <h2 className="px-1 pt-2 text-lg font-black">🌱 Crecer como persona</h2>
+      <VirtueCard dateKey={viewKey} />
+      <BibleCard dateKey={viewKey} onOpen={() => setBible(true)} />
+      <DevotionalCard dateKey={viewKey} />
+      <Tile as="button" onClick={() => setJournal(true)} className="flex w-full items-center gap-3" style={{ background: 'linear-gradient(135deg,#F6EEFF,#FFFFFF 60%)' }}>
+        <span className="text-4xl">📓</span>
+        <div className="flex-1">
+          <p className="text-[11px] font-black tracking-wider text-[#C158DC] uppercase">Cierre del día</p>
+          <p className="text-lg leading-tight font-black">Gratitud y reflexión</p>
+          <p className="text-xs font-bold text-muted">{day.journal?.r ? 'Hecho ✓ · toca para ver' : '3 gracias, qué hice bien, qué mejoro y a quién ayudé'}</p>
+        </div>
+        <Check done={!!day.journal?.r || !!day.habits?.gratitude} color="#C158DC" />
+      </Tile>
       <DailyCardTile dateKey={viewKey} onOpen={() => setCard(true)} />
 
       <SosSheet open={sos} onClose={() => setSos(false)} />
       <JournalSheet open={journal} onClose={() => setJournal(false)} dateKey={viewKey} />
+      <BibleSheet open={bible} onClose={() => setBible(false)} dateKey={viewKey} />
+      <GoodDeedSheet open={deed} onClose={() => setDeed(false)} dateKey={viewKey} />
       <DailyCardSheet open={card} onClose={() => setCard(false)} dateKey={viewKey} />
       <PerfectDay open={perfect} onClose={() => setPerfect(false)} />
       <AnimatePresence>{chat && <Chat onClose={() => setChat(false)} />}</AnimatePresence>

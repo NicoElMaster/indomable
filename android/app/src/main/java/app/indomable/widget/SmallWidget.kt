@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 
-/** Widget 2×2: Kihap con tu racha. */
+/** Widget 2×2: Kihap con tu racha y la barra del día. */
 class SmallWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         ids.forEach { render(ctx, mgr, it) }
@@ -23,13 +23,22 @@ class SmallWidget : AppWidgetProvider() {
 
     companion object {
         fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
+            mgr.updateAppWidget(id, build(ctx, WidgetData.view(ctx)))
+        }
+
+        fun build(ctx: Context, v: WidgetView?): RemoteViews {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_small)
-            val v = WidgetData.view(ctx)
+            rv.setInt(R.id.root, "setBackgroundResource", WidgetData.moodBg(v))
             rv.setImageViewResource(R.id.tiger, WidgetData.moodImage(v?.mood ?: "happy"))
             rv.setTextViewText(R.id.streak, if (v == null) "🔥 –" else "🔥 ${v.streak}")
             rv.setTextViewText(R.id.count, if (v == null) "" else "${v.done}/${v.total}")
+            rv.setProgressBar(R.id.progress, maxOf(1, v?.total ?: 1), v?.done ?: 0, false)
+            rv.setContentDescription(
+                R.id.root,
+                if (v == null) ctx.getString(R.string.not_connected) else "Racha de ${v.streak} días. ${v.done} de ${v.total} hoy",
+            )
             rv.setOnClickPendingIntent(R.id.root, WidgetData.openApp(ctx))
-            mgr.updateAppWidget(id, rv)
+            return rv
         }
     }
 }

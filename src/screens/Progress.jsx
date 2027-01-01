@@ -11,6 +11,7 @@ import { useMascot } from '../mascot/useMascot'
 import { AnimatedNumber, Bar, Button, Sheet, Tile, celebrate, haptic, useToast } from '../components/ui'
 import { WeeklySummary } from '../components/sheets'
 import CoachCard from '../components/CoachCard'
+import { SavingsCard } from '../components/growth'
 
 const STREAKS = [
   { id: 'perfect', label: 'Indomable', emoji: '🔥', color: '#FF9F1C' },
@@ -21,6 +22,10 @@ const STREAKS = [
   { id: 'study', label: 'Estudio', emoji: '🧠', color: '#C158DC' },
   { id: 'social', label: 'Redes', emoji: '📱', color: '#F5A623' },
   { id: 'games', label: 'Juegos', emoji: '🎮', color: '#3FC46A' },
+  { id: 'bible', label: 'Biblia', emoji: '📖', color: '#B7791F' },
+  { id: 'church', label: 'Iglesia', emoji: '⛪', color: '#8B5CF6' },
+  { id: 'early', label: 'Madrugar', emoji: '🌅', color: '#F59E0B' },
+  { id: 'kind', label: 'Buenas acciones', emoji: '🤝', color: '#F43F5E' },
 ]
 const MONTHS_LONG = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -369,7 +374,7 @@ function SleepChart() {
 }
 
 export default function Progress() {
-  const { stats } = useStore()
+  const { stats, settings } = useStore()
   const [week, setWeek] = useState(null)
   const t = stats.totals
   const unlocked = stats.achievements.filter((a) => a.unlocked).length
@@ -404,6 +409,7 @@ export default function Progress() {
       <WeeksChart onOpen={setWeek} />
       <Calendar />
       <WeightCard />
+      <SavingsCard />
       <PhotosCard />
       <SleepChart />
       <Tile>
@@ -418,6 +424,9 @@ export default function Progress() {
             ['🛡️', t.cleanDays, 'días limpios'],
             ['🇰🇷', t.lessons, 'lecciones de coreano'],
             ['🔁', t.poomsae, 'poomsae practicados'],
+            ['📖', settings.bible?.pos || 0, 'capítulos de la Biblia'],
+            ['🤝', t.deeds, 'buenas acciones'],
+            ['⛪', t.churchDays, 'domingos en la iglesia'],
           ].map(([e, v, l]) => (
             <div key={l} className="rounded-2xl bg-paper p-3">
               <p className="text-xl font-black">{e} {v}</p>

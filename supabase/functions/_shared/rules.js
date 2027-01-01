@@ -5,13 +5,17 @@ import { getWorkout, isWorkoutDone, PRESEASON_KEYS } from './plan.js'
 import { coinsSpent } from './shop.js'
 
 export const DEFAULT_HABITS = [
-  { id: 'read', name: 'Leer', short: 'Leer', detail: 'Mínimo 10 páginas', icon: 'read', active: true },
+  { id: 'read', name: 'Leer la Biblia', short: 'Biblia', detail: 'Tus capítulos del día', icon: 'read', active: true },
   { id: 'meditate', name: 'Meditar', short: 'Meditar', detail: '10 min de respiración', icon: 'meditate', active: true },
   { id: 'pray', name: 'Orar', short: 'Orar', detail: 'Agradecer y pedir fuerza', icon: 'pray', active: true },
+  { id: 'church', name: 'Ir a la iglesia', short: 'Iglesia', detail: 'Los domingos', icon: 'church', days: [0], active: true },
+  { id: 'kind', name: 'Buena acción', short: 'Buena acción', detail: 'Un acto de bondad al día', icon: 'kind', active: true },
+  { id: 'nophone', name: 'Primera hora sin celular', short: 'Sin celular', detail: 'Al despertar, 1 hora sin redes ni celular', icon: 'nophone', active: true },
+  { id: 'early', name: 'Madrugar', short: 'Madrugar', detail: 'Se marca solo con tu hora de levantarte', icon: 'early', active: true },
   { id: 'sleep', name: 'Dormir 7–8 h', short: 'Dormir', detail: 'Se marca solo con el registro de sueño', icon: 'sleep', active: true },
   { id: 'clean', name: 'Comer limpio', short: 'Comer limpio', detail: 'Sin azúcar añadida ni chatarra', icon: 'clean', active: true },
   { id: 'flex', name: 'Flexibilidad 10 min', short: 'Flexibilidad', detail: 'Cadera y piernas para tus patadas', icon: 'flex', active: true },
-  { id: 'gratitude', name: 'Diario de gratitud', short: 'Gratitud', detail: '3 cosas por las que agradeces', icon: 'gratitude', active: true },
+  { id: 'gratitude', name: 'Gratitud y reflexión', short: 'Gratitud', detail: 'Cierre del día: 3 gracias y una reflexión', icon: 'gratitude', active: true },
 ]
 
 export const DEFAULT_SETTINGS = {
@@ -22,10 +26,14 @@ export const DEFAULT_SETTINGS = {
   waterGoal: 3000,
   glass: 250,
   proteinGoal: 140,
-  studyAiGoal: 30,
-  studyEnGoal: 30,
+  studyAiGoal: 60,
+  studyEnGoal: 60,
   socialLimit: 60,
   gamesLimit: 60,
+  digitalSunday: true,
+  wakeGoal: '06:00',
+  bible: { pos: 0, goal: 3 },
+  savings: { goal: 1000000 },
   startWeight: 70,
   goalWeight: 63,
   belt: 'rojo-negra',
@@ -41,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   photos: [],
   seenWeek: '',
   seenLevel: 1,
+  v: 2,
   _u: 0,
 }
 
@@ -48,11 +57,38 @@ export function mergeSettings(s = {}) {
   const out = { ...DEFAULT_SETTINGS, ...s }
   out.reminders = { ...DEFAULT_SETTINGS.reminders, ...(s.reminders || {}) }
   out.shop = { owned: s.shop?.owned || [], equipped: s.shop?.equipped || {} }
-  out.habits = Array.isArray(s.habits) && s.habits.length ? s.habits.map((h) => ({ ...(DEFAULT_HABITS.find((d) => d.id === h.id) || {}), ...h })) : DEFAULT_HABITS
+  out.bible = { ...DEFAULT_SETTINGS.bible, ...(s.bible || {}) }
+  out.savings = { ...DEFAULT_SETTINGS.savings, ...(s.savings || {}) }
+  let habits = Array.isArray(s.habits) && s.habits.length ? s.habits.map((h) => ({ ...(DEFAULT_HABITS.find((d) => d.id === h.id) || {}), ...h })) : DEFAULT_HABITS
+  // Hábitos nuevos que aún no estén en tus ajustes (se agregan en su orden por defecto)
+  for (const [i, d] of DEFAULT_HABITS.entries()) {
+    if (!habits.some((h) => h.id === d.id)) habits = [...habits.slice(0, i), d, ...habits.slice(i)]
+  }
+  // v2: estudio de 1 hora y "Leer" pasa a ser la Biblia
+  if ((s.v || 1) < 2) {
+    out.studyAiGoal = Math.max(out.studyAiGoal || 0, 60)
+    out.studyEnGoal = Math.max(out.studyEnGoal || 0, 60)
+    habits = habits.map((h) => (h.id === 'read' && h.name === 'Leer' ? { ...h, ...DEFAULT_HABITS[0] } : h.id === 'gratitude' && h.name === 'Diario de gratitud' ? { ...h, ...DEFAULT_HABITS.find((d) => d.id === 'gratitude') } : h))
+  }
+  out.habits = habits
+  out.v = 2
   for (const k of ['events', 'photos']) out[k] = Array.isArray(s[k]) ? s[k] : []
   for (const k of ['dojang', 'learn']) out[k] = s[k] && typeof s[k] === 'object' ? s[k] : {}
   return out
 }
+
+/** ¿El hábito aplica ese día? (p. ej., iglesia solo domingo) */
+export const isHabitToday = (h, key) => !Array.isArray(h.days) || h.days.includes(weekday(key))
+
+/** Límite de redes/juegos para el día (domingo digital = 0). */
+export const limitFor = (s, kind, key) => (s.digitalSunday && weekday(key) === 0 ? 0 : kind === 'social' ? s.socialLimit : s.gamesLimit)
+
+const toMin = (hhmm) => {
+  const [h, m] = String(hhmm || '').split(':').map(Number)
+  return Number.isFinite(h) ? h * 60 + (m || 0) : null
+}
+
+export const HABIT_EMOJI = { read: '📖', meditate: '🧘', pray: '🙏', church: '⛪', kind: '🤝', nophone: '📵', early: '🌅', sleep: '😴', clean: '🥗', flex: '🤸', gratitude: '📓', custom: '✨' }
 
 export const fmtL = (ml) => `${(ml / 1000).toLocaleString('es-CO', { maximumFractionDigits: 2 })} L`
 
@@ -65,25 +101,37 @@ export function sleepHours(sl) {
   return m / 60
 }
 
-const habitDone = (h, day) => (h.id === 'sleep' && day.sleep ? (sleepHours(day.sleep) || 0) >= 7 : !!day.habits?.[h.id])
+function habitDone(h, day, s) {
+  if (h.id === 'sleep' && day.sleep) return (sleepHours(day.sleep) || 0) >= 7
+  if (h.id === 'early' && day.sleep?.wake) return toMin(day.sleep.wake) <= toMin(s.wakeGoal)
+  if (h.id === 'read' && day.bible?.n) return day.bible.n >= (s.bible?.goal || 3)
+  return !!day.habits?.[h.id]
+}
 
 /** Lista de tareas obligatorias de un día con su estado. */
 export function dayItems(day = {}, s, key) {
   const items = []
+  const add = (o) => items.push(o)
   const water = day.water || 0
-  items.push({ id: 'water', label: 'Agua', short: `${fmtL(Math.max(0, s.waterGoal - water))} de agua`, done: water >= s.waterGoal })
+  const L = (ml) => fmtL(Math.max(0, ml))
+  add({ id: 'water', emoji: '💧', label: 'Agua', short: `${L(s.waterGoal - water)} de agua`, tiny: L(s.waterGoal - water), done: water >= s.waterGoal })
   const prot = day.protein || 0
-  items.push({ id: 'protein', label: 'Proteína', short: `${Math.max(0, s.proteinGoal - prot)} g de proteína`, done: prot >= s.proteinGoal })
+  add({ id: 'protein', emoji: '🍗', label: 'Proteína', short: `${Math.max(0, s.proteinGoal - prot)} g de proteína`, tiny: `${Math.max(0, s.proteinGoal - prot)} g`, done: prot >= s.proteinGoal })
   const ai = day.studyAi || 0
   const en = day.studyEn || 0
-  items.push({ id: 'studyAi', label: 'Estudio IA', short: `${Math.max(0, s.studyAiGoal - ai)} min de IA`, done: ai >= s.studyAiGoal })
-  items.push({ id: 'studyEn', label: 'Inglés', short: `${Math.max(0, s.studyEnGoal - en)} min de inglés`, done: en >= s.studyEnGoal })
+  add({ id: 'studyAi', emoji: '🧠', label: 'Estudio IA', short: `${Math.max(0, s.studyAiGoal - ai)} min de IA`, tiny: `IA ${Math.max(0, s.studyAiGoal - ai)}'`, done: ai >= s.studyAiGoal })
+  add({ id: 'studyEn', emoji: '🇺🇸', label: 'Inglés', short: `${Math.max(0, s.studyEnGoal - en)} min de inglés`, tiny: `Inglés ${Math.max(0, s.studyEnGoal - en)}'`, done: en >= s.studyEnGoal })
   const plan = getWorkout(key, s)
-  if (plan?.required) items.push({ id: 'workout', label: plan.short, short: plan.short, done: isWorkoutDone(day.workout, plan) })
-  for (const h of s.habits.filter((h) => h.active)) items.push({ id: `h:${h.id}`, label: h.name, short: h.short || h.name, done: habitDone(h, day) })
-  items.push({ id: 'nofap', label: 'NoFap', short: 'Check-in NoFap', done: day.nofap === true, checkin: true })
-  items.push({ id: 'social', label: 'Redes', short: 'Check-in redes', done: day.socialOk === true && (day.social || 0) <= s.socialLimit, checkin: true })
-  items.push({ id: 'games', label: 'Videojuegos', short: 'Check-in videojuegos', done: day.gamesOk === true && (day.games || 0) <= s.gamesLimit, checkin: true })
+  if (plan?.required) add({ id: 'workout', emoji: '🥋', label: plan.short, short: plan.short, tiny: 'Entreno', done: isWorkoutDone(day.workout, plan) })
+  for (const h of s.habits.filter((h) => h.active && isHabitToday(h, key))) {
+    add({ id: `h:${h.id}`, emoji: HABIT_EMOJI[h.icon] || '✨', label: h.name, short: h.short || h.name, tiny: h.short || h.name, done: habitDone(h, day, s) })
+  }
+  add({ id: 'nofap', emoji: '🛡️', label: 'NoFap', short: 'Check-in NoFap', tiny: 'Check-in', done: day.nofap === true, checkin: true })
+  const sunday = s.digitalSunday && weekday(key) === 0
+  const sl = limitFor(s, 'social', key)
+  const gl = limitFor(s, 'games', key)
+  add({ id: 'social', emoji: '📱', label: sunday ? 'Domingo digital: redes' : 'Redes', short: sunday ? 'Domingo sin redes' : 'Check-in redes', tiny: 'Redes', done: day.socialOk === true && (day.social || 0) <= sl, checkin: true })
+  add({ id: 'games', emoji: '🎮', label: sunday ? 'Domingo digital: juegos' : 'Videojuegos', short: sunday ? 'Domingo sin juegos' : 'Check-in videojuegos', tiny: 'Juegos', done: day.gamesOk === true && (day.games || 0) <= gl, checkin: true })
   return items
 }
 
@@ -165,9 +213,13 @@ export function dayRewards(day = {}, items) {
   const diary = Object.values(day.tkdLog || {}).filter(Boolean).length
   const lessons = day.lessons || 0
   const english = Math.min(3, day.english?.n || 0)
+  const virtue = day.virtue === true ? 1 : 0
+  const devo = day.devo === true ? 1 : 0
+  const reflect = day.journal?.r ? 1 : 0
+  const money = Math.min(2, (day.money || []).length)
   return {
-    xp: done * 10 + (perfect ? 50 : 0) + quiz * 10 + diary * 10 + lessons * 15 + english * 10,
-    coins: done + (perfect ? 10 : 0) + quiz * 3 + diary * 3 + lessons * 5 + english * 3,
+    xp: done * 10 + (perfect ? 50 : 0) + quiz * 10 + diary * 10 + lessons * 15 + english * 10 + virtue * 10 + devo * 5 + reflect * 10 + money * 5,
+    coins: done + (perfect ? 10 : 0) + quiz * 3 + diary * 3 + lessons * 5 + english * 3 + virtue * 3 + devo + reflect * 3 + money * 2,
     perfect,
     done,
   }
@@ -244,6 +296,13 @@ export const ACHIEVEMENTS = [
   { id: 'lv25', icon: '🌟', name: 'Nivel 25', desc: 'Llega al nivel 25', test: (x) => x.level.level >= 25 },
   { id: 'ko10', icon: '🇰🇷', name: 'Hablo dojang', desc: '10 lecciones de coreano', test: (x) => x.totals.lessons >= 10 },
   { id: 'shield', icon: '🧊', name: 'Salvado', desc: 'Un protector salvó tu racha', test: (x) => x.streaks.perfect.saved.length >= 1 },
+  { id: 'genesis', icon: '📜', name: 'En el principio', desc: 'Terminaste Génesis', test: (x) => x.biblePos >= 50 },
+  { id: 'torah', icon: '📖', name: 'Pentateuco', desc: 'Los 5 primeros libros', test: (x) => x.biblePos >= 187 },
+  { id: 'bible', icon: '✝️', name: 'Toda la Palabra', desc: 'Leíste la Biblia completa', test: (x) => x.biblePos >= 1189 },
+  { id: 'church4', icon: '⛪', name: 'Fiel', desc: '4 domingos seguidos en la iglesia', test: (x) => x.streaks.church.best >= 4 },
+  { id: 'early7', icon: '🌅', name: 'Madrugador', desc: '7 días seguidos madrugando', test: (x) => x.streaks.early.best >= 7 },
+  { id: 'deeds30', icon: '🤝', name: 'Buen corazón', desc: '30 buenas acciones', test: (x) => x.totals.deeds >= 30 },
+  { id: 'save50', icon: '🐷', name: 'Ahorrador', desc: 'La mitad de tu meta de ahorro', test: (x) => x.savingsGoal > 0 && x.totals.saved >= x.savingsGoal / 2 },
 ]
 
 /** Todas las estadísticas a partir de los días guardados. */
@@ -271,6 +330,10 @@ export function computeStats(days, s, today = todayKey()) {
     social: runStreak(minKey, today, (k) => d(k)?.socialOk === true && (d(k)?.social || 0) <= s.socialLimit),
     games: runStreak(minKey, today, (k) => d(k)?.gamesOk === true && (d(k)?.games || 0) <= s.gamesLimit),
     sleep: runStreak(minKey, today, (k) => (sleepHours(d(k)?.sleep) || 0) >= 7),
+    church: runStreak(minKey, today, (k) => (weekday(k) !== 0 ? null : !!d(k)?.habits?.church)),
+    early: runStreak(minKey, today, (k) => (d(k)?.sleep?.wake ? toMin(d(k).sleep.wake) <= toMin(s.wakeGoal) : !!d(k)?.habits?.early)),
+    kind: runStreak(minKey, today, (k) => !!d(k)?.habits?.kind),
+    bible: runStreak(minKey, today, (k) => (d(k)?.bible?.n || 0) >= (s.bible?.goal || 3)),
     workout: runStreak(minKey, today, (k) => {
       const plan = getWorkout(k, s)
       if (!plan?.required) return null
@@ -281,7 +344,7 @@ export function computeStats(days, s, today = todayKey()) {
   let xp = 0
   let earned = 0
   let perfectTotal = 0
-  const totals = { studyMin: 0, aiMin: 0, enMin: 0, waterMl: 0, proteinG: 0, cleanDays: 0, sessions: 0, lessons: 0, poomsae: 0 }
+  const totals = { studyMin: 0, aiMin: 0, enMin: 0, waterMl: 0, proteinG: 0, cleanDays: 0, sessions: 0, lessons: 0, poomsae: 0, deeds: 0, saved: 0, avoided: 0, churchDays: 0 }
   for (const k of keys) {
     if (!inRange(k)) continue
     const day = d(k)
@@ -296,10 +359,18 @@ export function computeStats(days, s, today = todayKey()) {
     totals.lessons += day.lessons || 0
     totals.poomsae += Object.values(day.poomsae || {}).reduce((a, b) => a + b, 0)
     if (day.nofap === true) totals.cleanDays++
+    if (day.habits?.kind) totals.deeds++
+    if (day.habits?.church && weekday(k) === 0) totals.churchDays++
     const plan = getWorkout(k, s)
     if (plan?.required && isWorkoutDone(day.workout, plan)) totals.sessions++
   }
   totals.studyMin = totals.aiMin + totals.enMin
+  for (const k of keys) {
+    for (const m of days[k]?.money || []) {
+      if (m.t === 'save' || m.keep) totals.saved += m.amt || 0
+      if (m.t === 'avoid') totals.avoided += m.amt || 0
+    }
+  }
 
   const weights = keys.filter((k) => typeof days[k]?.weight === 'number').map((k) => ({ k, w: days[k].weight }))
   const lastWeight = weights.length ? weights[weights.length - 1].w : null
@@ -312,7 +383,7 @@ export function computeStats(days, s, today = todayKey()) {
 
   const level = levelFor(xp)
   const coins = Math.max(0, earned - coinsSpent(s.shop?.owned))
-  const base = { streaks, xp, coins, earned, level, perfectTotal, totals, weights, lastWeight, lostKg, reachedGoal, preseasonDone }
+  const base = { streaks, xp, coins, earned, level, perfectTotal, totals, weights, lastWeight, lostKg, reachedGoal, preseasonDone, biblePos: s.bible?.pos || 0, savingsGoal: s.savings?.goal || 0 }
   const achievements = ACHIEVEMENTS.map((a) => ({ id: a.id, icon: a.icon, name: a.name, desc: a.desc, unlocked: !!a.test(base) }))
   return { ...base, achievements, score, itemsOf, minKey }
 }

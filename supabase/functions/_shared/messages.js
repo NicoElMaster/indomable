@@ -24,6 +24,7 @@ export function buildMessage(settings, days, key, hour) {
     const q = quoteOfDay(key)
     const parts = []
     if (plan) parts.push(plan.kind === 'rest' ? '😴 Hoy toca descanso' : `🥋 Hoy: ${plan.short}`)
+    if (dow === 0) parts.push(settings.digitalSunday ? '⛪ Domingo: iglesia y día sin redes ni juegos' : '⛪ Domingo: no olvides ir a la iglesia')
     if (dow === 1) parts.push('⚖️ Es lunes: pésate en ayunas')
     if (key.endsWith('-01')) parts.push('📸 Primer día del mes: toma tu foto de progreso')
     parts.push(`“${q.t}” — ${q.a}`)
@@ -54,7 +55,7 @@ export function buildMessage(settings, days, key, hour) {
   if (isLast) {
     return {
       title: '🌙 Cierre del día',
-      body: `Antes de dormir: ${list(pending)}.${streak ? ` No rompas tu racha de ${streak} días.` : ' Hoy puede ser el día 1.'}`,
+      body: `Antes de dormir: ${list(pending)}.${streak ? ` No rompas tu racha de ${streak} días.` : ' Hoy puede ser el día 1.'}\n📓 Cierra el día con tu gratitud y reflexión.`,
       pending: pending.length,
       tag: 'night',
     }

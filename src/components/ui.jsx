@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useTransform } from 'motion/react'
 import confetti from 'canvas-confetti'
-import { BookOpen, Wind, HandHeart, Moon, Salad, PersonStanding, NotebookPen, Sparkles, X, Star } from 'lucide-react'
+import { BookOpen, Wind, HandHeart, Moon, Salad, PersonStanding, NotebookPen, Sparkles, X, Star, Church, HeartHandshake, PhoneOff, Sunrise } from 'lucide-react'
 import { play } from '../lib/sound'
 
-export const HABIT_ICONS = { read: BookOpen, meditate: Wind, pray: HandHeart, sleep: Moon, clean: Salad, flex: PersonStanding, gratitude: NotebookPen, custom: Sparkles }
-export const HABIT_COLORS = { read: '#FF9F1C', meditate: '#22B8F0', pray: '#FF6FA5', sleep: '#7C6CF2', clean: '#3FC46A', flex: '#FF7A45', gratitude: '#C158DC', custom: '#F5B700' }
+export const HABIT_ICONS = { read: BookOpen, meditate: Wind, pray: HandHeart, church: Church, kind: HeartHandshake, nophone: PhoneOff, early: Sunrise, sleep: Moon, clean: Salad, flex: PersonStanding, gratitude: NotebookPen, custom: Sparkles }
+export const HABIT_COLORS = { read: '#B7791F', meditate: '#22B8F0', pray: '#FF6FA5', church: '#8B5CF6', kind: '#F43F5E', nophone: '#0EA5E9', early: '#F59E0B', sleep: '#7C6CF2', clean: '#3FC46A', flex: '#FF7A45', gratitude: '#C158DC', custom: '#F5B700' }
 
 // Colores principales con su "sombra" para botones 3D.
 export const COLORS = {

@@ -6,8 +6,10 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -15,15 +17,19 @@ import android.widget.Toast
 /** Pantalla para conectar el widget con tu cuenta de Indomable. */
 class MainActivity : Activity() {
     private lateinit var status: TextView
-    private lateinit var preview: TextView
+    private lateinit var previewHost: FrameLayout
+    private lateinit var previewSmall: FrameLayout
     private lateinit var tiger: ImageView
+    private lateinit var update: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         status = findViewById(R.id.status)
-        preview = findViewById(R.id.preview)
+        previewHost = findViewById(R.id.previewHost)
+        previewSmall = findViewById(R.id.previewSmall)
         tiger = findViewById(R.id.tiger)
+        update = findViewById(R.id.update)
         val code = findViewById<EditText>(R.id.code)
 
         findViewById<Button>(R.id.connect).setOnClickListener {
@@ -35,10 +41,19 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.open).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.APP_URL)))
         }
-        findViewById<Button>(R.id.pin).setOnClickListener { pinWidget() }
+        findViewById<Button>(R.id.pin).setOnClickListener { pinWidget(DayWidget::class.java) }
+        findViewById<Button>(R.id.pinSmall).setOnClickListener { pinWidget(SmallWidget::class.java) }
+        findViewById<TextView>(R.id.version).text = "Versión ${BuildConfig.VERSION_NAME}"
 
         WidgetData.schedule(this)
         handle(intent)
+        render()
+        checkUpdate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WidgetData.updateAll(this)
         render()
     }
 
@@ -81,14 +96,37 @@ class MainActivity : Activity() {
             else -> "✓ Conectado"
         }
         tiger.setImageResource(WidgetData.moodImage(v?.mood ?: "happy"))
-        preview.text = if (v == null) "Abre Indomable → Perfil → Widget de Android → Conectar."
-        else "🔥 Racha ${v.streak}  ·  ${v.done}/${v.total} hoy\n${v.msg}"
+        // Muestra el widget tal cual se verá en tu pantalla
+        runCatching {
+            val big = DayWidget.build(this, v, DayWidget.TALL).apply(this, previewHost)
+            previewHost.removeAllViews()
+            previewHost.addView(big)
+            val small = SmallWidget.build(this, v).apply(this, previewSmall)
+            previewSmall.removeAllViews()
+            previewSmall.addView(small)
+        }
     }
 
-    private fun pinWidget() {
+    /** Si hay una versión nueva del widget en GitHub, muestra el botón para bajarla. */
+    private fun checkUpdate() {
+        Thread {
+            val latest = WidgetData.latestRelease()
+            runOnUiThread {
+                if (latest != null && latest.first > BuildConfig.VERSION_CODE) {
+                    update.text = "⬆️ Actualizar el widget (v${latest.first})"
+                    update.visibility = View.VISIBLE
+                    update.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latest.second))) }
+                } else {
+                    update.visibility = View.GONE
+                }
+            }
+        }.start()
+    }
+
+    private fun pinWidget(cls: Class<*>) {
         val mgr = getSystemService(AppWidgetManager::class.java)
         if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
-            mgr.requestPinAppWidget(ComponentName(this, DayWidget::class.java), null, null)
+            mgr.requestPinAppWidget(ComponentName(this, cls), null, null)
         } else {
             toast("Mantén presionada la pantalla de inicio → Widgets → Indomable")
         }

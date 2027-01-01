@@ -4,6 +4,8 @@ import { dayItems, computeStats, sleepHours, weightTrend, weekStats, mondayOf } 
 import { getWorkout, isWorkoutDone, KIND_LABEL } from './plan.js'
 import { beltById } from './belts.js'
 import { addDays, diffDays, weekday } from './dates.js'
+import { nextChapter, TOTAL_CHAPTERS } from './bible.js'
+import { virtueOf } from './virtues.js'
 
 const DOW = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
@@ -15,7 +17,9 @@ export const KIHAP_SYSTEM = `Eres Kihap, un tigre de taekwondo que entrena y aco
 Tu atleta en 2027:
 - Quiere bajar de 70 kg a menos de 63 kg sin perder rendimiento (categoría −63).
 - Asciende a cinturón negro en junio y entrena taekwondo mañana y tarde desde el 12 de enero.
-- Estudia IA e inglés a diario, practica NoFap, limita redes y videojuegos a 1 hora y cultiva hábitos: leer, meditar, orar, dormir 7–8 h, comer limpio, flexibilidad y gratitud.
+- Estudia IA e inglés 1 hora diaria cada uno, practica NoFap, limita redes y videojuegos a 1 hora (los domingos, cero) y cultiva hábitos: leer la Biblia (desde Génesis), meditar, orar, ir a la iglesia los domingos, una buena acción al día, la primera hora sin celular, madrugar, dormir 7–8 h, comer limpio, flexibilidad, gratitud y reflexión.
+- Es cristiano: puedes animarlo con la fe y la Biblia cuando venga al caso, con respeto y sin sermonear.
+- Quiere ser mejor persona: cada semana practica una virtud del taekwondo y está ahorrando dinero.
 - Tiene tendinopatía rotuliana: prioriza isométricos, fuerza lenta y cardio de bajo impacto.
 
 Cómo ayudas:
@@ -43,7 +47,7 @@ export function buildContext(days, s, key, hour, daysBack = 7) {
   L.push(`Fecha: ${key} (${DOW[weekday(key)]}), hora local ${hour}:00.`)
   if (s.name) L.push(`Nombre: ${s.name}.`)
   L.push(key >= s.challengeStart ? `Día ${diffDays(s.challengeStart, key) + 1} del reto 2027.` : `El reto empieza el ${s.challengeStart} (ahora está probando la app).`)
-  L.push(`Metas diarias: agua ${s.waterGoal / 1000} L, proteína ${s.proteinGoal} g, IA ${s.studyAiGoal} min, inglés ${s.studyEnGoal} min, redes ≤ ${s.socialLimit} min, videojuegos ≤ ${s.gamesLimit} min. Peso: de ${s.startWeight} a ${s.goalWeight} kg.`)
+  L.push(`Metas diarias: agua ${s.waterGoal / 1000} L, proteína ${s.proteinGoal} g, IA ${s.studyAiGoal} min, inglés ${s.studyEnGoal} min, redes ≤ ${s.socialLimit} min, videojuegos ≤ ${s.gamesLimit} min${s.digitalSunday ? ' (domingos: 0)' : ''}, madrugar antes de las ${s.wakeGoal || '06:00'}. Peso: de ${s.startWeight} a ${s.goalWeight} kg.`)
 
   const m = s.dojang || {}
   const taegeuk = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
@@ -52,6 +56,16 @@ export function buildContext(days, s, key, hour, daysBack = 7) {
   L.push(`Cinturón: ${beltById(s.belt).name}. Examen de ascenso: ${s.examDate} (faltan ${diffDays(key, s.examDate)} días). Poomsae Taegeuk dominados: ${mastered}/8, en práctica: ${learning}.`)
 
   L.push(`Hoy: ${items.length - pending.length}/${items.length} cumplido. Falta: ${pending.join(', ') || 'nada, día perfecto'}.`)
+  const v = virtueOf(key)
+  L.push(`Virtud de la semana: ${v.name} (${v.ko}). Reto de hoy: ${v.challenge}${day.virtue ? ' (hecho)' : ''}`)
+  const bpos = s.bible?.pos || 0
+  const next = nextChapter(bpos)
+  L.push(`Biblia: va en ${next.done ? 'el final (terminada)' : `${next.book.name} ${next.chapter}`} (${Math.round((bpos / TOTAL_CHAPTERS) * 100)}% leída), meta ${s.bible?.goal || 3} capítulos/día; hoy leyó ${day.bible?.n || 0}.`)
+  if (s.savings?.goal) {
+    let saved = 0
+    for (const d of Object.values(days)) for (const m of d?.money || []) if (m.t === 'save' || m.keep) saved += m.amt || 0
+    L.push(`Ahorro: ${saved.toLocaleString('es-CO')} de ${s.savings.goal.toLocaleString('es-CO')} COP.`)
+  }
   if (plan) {
     L.push(`Entreno de hoy: ${plan.title} (${KIND_LABEL[plan.kind]}${plan.mins ? `, ${plan.mins} min` : ''}) · ${plan.required ? (isWorkoutDone(day.workout, plan) ? 'completado' : 'pendiente') : 'descanso'}.`)
   } else L.push('Hoy no hay entreno programado.')
@@ -88,10 +102,19 @@ export function buildContext(days, s, key, hour, daysBack = 7) {
       `redes ${d.social || 0} min${d.socialOk === false ? ' (se pasó)' : ''}`,
       `juegos ${d.games || 0} min${d.gamesOk === false ? ' (se pasó)' : ''}`,
       d.nofap === true ? 'NoFap ✓' : d.nofap === false ? 'NoFap recaída' : 'NoFap sin check-in',
+      d.journal?.mood != null ? `ánimo ${d.journal.mood + 1}/5` : null,
+      d.habits?.kind ? 'buena acción ✓' : null,
       typeof d.weight === 'number' ? `peso ${d.weight}` : null,
     ].filter(Boolean)
     L.push(`- ${k} ${DOW[weekday(k)]}: ${parts.join(' | ')}`)
   }
+
+  const refl = Object.keys(days)
+    .filter((k) => k <= key && days[k]?.journal?.r)
+    .sort()
+    .slice(-3)
+    .map((k) => `${k}: ${Object.values(days[k].journal.r).filter(Boolean).map((t) => String(t).slice(0, 90)).join(' | ')}`)
+  if (refl.length) L.push(`Reflexiones recientes: ${refl.join(' / ')}.`)
 
   const logs = Object.keys(days)
     .filter((k) => k <= key)

@@ -104,44 +104,69 @@ export function SosSheet({ open, onClose }) {
   )
 }
 
-// ---------------- Diario de gratitud ----------------
+// ---------------- Cierre del día: gratitud + reflexión ----------------
+const REFLECT = [
+  ['bien', '💪', '¿Qué hice bien hoy?'],
+  ['mejorar', '🎯', '¿Qué mejoro mañana?'],
+  ['ayude', '🤝', '¿A quién ayudé hoy?'],
+]
+const MOOD_FACES = ['😫', '😕', '😐', '🙂', '🔥']
+
 export function JournalSheet({ open, onClose, dateKey }) {
   const { days, updateDay } = useStore()
   const toast = useToast()
-  const saved = days[dateKey]?.journal || { g: ['', '', ''], note: '' }
-  const [g, setG] = useState(saved.g)
-  const [note, setNote] = useState(saved.note)
+  const saved = days[dateKey]?.journal || {}
+  const [g, setG] = useState(saved.g || ['', '', ''])
+  const [r, setR] = useState(saved.r || {})
+  const [mood, setMood] = useState(saved.mood ?? null)
   useEffect(() => {
     if (open) {
-      setG(saved.g)
-      setNote(saved.note)
+      setG(saved.g || ['', '', ''])
+      setR(saved.r || {})
+      setMood(saved.mood ?? null)
     }
   }, [open, dateKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = () => {
     const filled = g.some((x) => x.trim())
+    const reflected = Object.values(r).some((x) => String(x || '').trim())
+    const first = !saved.r && reflected
     updateDay(dateKey, (d) => {
-      d.journal = { g, note }
+      d.journal = { g, r: reflected ? r : undefined, mood }
       d.habits = { ...(d.habits || {}), gratitude: filled }
     })
-    if (filled) {
+    if (filled || reflected) {
       celebrate()
-      toast('Diario guardado. +10 XP', '📓')
+      toast(first ? 'Día cerrado con reflexión · +20 XP' : 'Cierre del día guardado', '📓')
     }
     onClose()
   }
   const field = 'w-full rounded-2xl border-2 border-line bg-white px-4 py-3 font-bold outline-none focus:border-[#C158DC]'
   return (
-    <Sheet open={open} onClose={onClose} title="📓 Gratitud">
+    <Sheet open={open} onClose={onClose} title="📓 Cierre del día">
+      <p className="mb-2 font-black">¿Cómo te sentiste hoy?</p>
+      <div className="mb-4 flex justify-between">
+        {MOOD_FACES.map((m, i) => (
+          <motion.button key={m} whileTap={{ scale: 0.85 }} animate={{ scale: mood === i ? 1.25 : 1, opacity: mood == null || mood === i ? 1 : 0.4 }} onClick={() => { haptic(); setMood(i) }} className="text-4xl">
+            {m}
+          </motion.button>
+        ))}
+      </div>
+      <p className="mb-2 font-black">🙏 Hoy agradezco…</p>
       <div className="space-y-2">
         {g.map((v, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <span className="text-2xl">{['🌅', '🤝', '💪'][i]}</span>
-            <input value={v} onChange={(e) => setG((x) => x.map((y, j) => (j === i ? e.target.value : y)))} placeholder={['Algo bueno de hoy', 'Una persona', 'Algo de ti'][i]} className={field} />
+          <input key={i} value={v} onChange={(e) => setG((x) => x.map((y, j) => (j === i ? e.target.value : y)))} placeholder={['Algo bueno de hoy', 'Una persona', 'Algo de ti'][i]} className={field} />
+        ))}
+      </div>
+      <p className="mt-4 mb-2 font-black">🪞 Reflexión</p>
+      <div className="space-y-2">
+        {REFLECT.map(([k, e, q]) => (
+          <div key={k}>
+            <p className="mb-1 text-sm font-extrabold text-muted">{e} {q}</p>
+            <input value={r[k] || ''} onChange={(ev) => setR((x) => ({ ...x, [k]: ev.target.value }))} className={field} />
           </div>
         ))}
       </div>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="¿Qué aprendiste hoy? (opcional)" className={`${field} mt-3 resize-none`} />
-      <Button color="purple" className="mt-4 mb-3 w-full" onClick={save}>Guardar</Button>
+      <Button color="purple" className="mt-4 mb-3 w-full" onClick={save}>Guardar y cerrar el día</Button>
     </Sheet>
   )
 }

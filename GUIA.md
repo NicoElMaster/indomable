@@ -61,7 +61,9 @@ La app está en el repositorio **github.com/NicoElMaster/indomable**. Cada `git 
 3. Vuelve a Indomable → **Perfil → Widget de Android → Conectar el widget**. Se abre la app del widget y queda conectada. Si no se abre sola, copia el código que aparece y pégalo en la app del widget.
 4. Mantén presionada la pantalla de inicio → **Widgets → Indomable** y elige *Mi día* (4×2) o *Racha* (2×2).
 
-El widget se actualiza cada 30 minutos (el mínimo que permite Android) y con el botón ⟳. Muestra la cara de Kihap según tu día, tu racha y lo que te falta.
+El widget se actualiza cada 30 minutos (el mínimo que permite Android) y con el botón ⟳. El color cambia según cómo vas: azul (vas bien), verde (hoy toca entreno), rojo fuego (60 % o más), morado (se acaba el día y falta algo), dorado (día perfecto, con una frase) y noche (a descansar). Muestra tu saludo, la racha en grande, tu nivel, tus protectores, una barra con un punto por cada meta y lo que te falta. El grande se puede achicar hasta 4×1.
+
+**Actualizar el widget:** descarga la versión nueva desde `github.com/NicoElMaster/indomable/releases/latest` y ábrela: se instala encima de la anterior y no pierdes la conexión. Desde la versión 2, la app del widget muestra un botón naranja **Actualizar el widget** cuando hay una nueva.
 
 ## Parte E · Conectar la IA (Claude)
 
@@ -95,12 +97,16 @@ Los modelos se cambian con secretos en Supabase, sin tocar la app: `AI_MODEL` (p
 
 ## Cómo funciona el reto
 
-- **Racha indomable 🔥**: días seguidos con el 100 % cumplido: agua, proteína, IA, inglés, entreno del día, hábitos y los check-ins de NoFap, redes y videojuegos.
+- **Racha indomable 🔥**: días seguidos con el 100 % cumplido: agua, proteína, 1 hora de IA, 1 hora de inglés, entreno del día, hábitos y los check-ins de NoFap, redes y videojuegos.
+- **Domingos ⛪**: ir a la iglesia es obligatorio para que el domingo cuente, y es **domingo digital**: la meta de redes y videojuegos es 0 minutos (se puede apagar en Perfil → Crecimiento).
 - **Protector 🧊**: cada 7 días perfectos seguidos ganas uno (máximo 2). Si fallas un día, se gasta solo y tu racha sigue. No aplica a NoFap.
 - **Niveles ⭐ y monedas 🪙**: 10 XP y 1 moneda por tarea; +50 XP y +10 monedas por día perfecto; bonus por la tarjeta del día, lecciones de coreano y diario de clase. Las monedas compran accesorios para Kihap en Perfil.
 - **Cinturón**: el tuyo real (rojo franja negra) con cuenta regresiva al examen. Cambia la fecha en Perfil → Cinturón y examen, y cuando asciendas toca **¡Ascendí!**.
 - **Entreno**: cada ejercicio con imagen animada, series × repeticiones, descanso y peso. El botón **Empezar guiado** te lleva paso a paso con temporizador de descanso.
 - **Dojang**: poomsae Taegeuk 1–8 y Koryo con los videos oficiales del Kukkiwon, técnica, teoría en coreano (lecciones tipo Duolingo), torneos con proyección de peso y diario de clase.
+- **🌱 Crecer como persona** (en Hoy): la **virtud de la semana** (las 5 del taekwondo, con un reto distinto cada día), el **devocional del día** (Reina-Valera 1960), la **Biblia** desde Génesis 1 (3 capítulos al día: se marca sola al llegar a la meta; cambia la meta o el punto de partida en Perfil → Crecimiento), la **buena acción del día** con ideas, y el **cierre del día** (ánimo, 3 gracias y qué hice bien, qué mejoro y a quién ayudé).
+- **Hábitos nuevos**: primera hora sin celular, madrugar (se marca solo con la hora de levantarte del registro de sueño; la hora límite está en Perfil → Crecimiento), buena acción e iglesia los domingos. Puedes apagar cualquiera en Perfil → Hábitos.
+- **🐷 Ahorro** (en Progreso): registra lo que ahorras y los gastos que evitas, con tu meta en pesos.
 - **Progreso**: gráfica semanal, calendario, peso con fecha estimada para llegar a −63 kg, fotos mensuales privadas con comparador antes/después, sueño y logros.
 - **Recordatorios**: el primero del día trae tu entreno (lunes: pesarte; día 1 del mes: foto). Los del medio, lo que te falta. El de la noche, los check-ins. El domingo en la noche, tu resumen semanal.
 - **Antes del 1 de enero** puedes probar todo: desde el día 1 solo cuenta el reto.

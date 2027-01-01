@@ -8,6 +8,7 @@ import { connectWidget, widgetIntent, WIDGET_APK } from '../lib/widget'
 import { callAi } from '../lib/ai'
 import { SHOP_ITEMS } from '@shared/shop.js'
 import { BELTS, beltById, nextBeltOf } from '@shared/belts.js'
+import { BOOKS, nextChapter, posOf } from '@shared/bible.js'
 import { play } from '../lib/sound'
 import Tiger from '../mascot/Tiger'
 import { Button, HABIT_COLORS, HABIT_ICONS, Stepper, Switch, Tile, celebrate, haptic, useToast } from '../components/ui'
@@ -184,6 +185,26 @@ function Reminders() {
   )
 }
 
+function BiblePosition() {
+  const { settings, updateSettings } = useStore()
+  const next = nextChapter(settings.bible?.pos || 0)
+  const setPos = (bookIndex, chapter) =>
+    updateSettings((d) => {
+      d.bible = { ...(d.bible || {}), pos: posOf(bookIndex, Math.max(1, Math.min(BOOKS[bookIndex].ch, chapter))) }
+    })
+  return (
+    <div>
+      <p className="mb-1 font-extrabold">📍 Voy en (siguiente capítulo)</p>
+      <div className="flex gap-2">
+        <select value={next.bookIndex} onChange={(e) => setPos(Number(e.target.value), 1)} className="flex-1 rounded-xl border-2 border-line px-3 py-2 font-bold">
+          {BOOKS.map((b, i) => <option key={b.name} value={i}>{b.name}</option>)}
+        </select>
+        <input type="number" min="1" max={next.book.ch} value={next.chapter} onChange={(e) => setPos(next.bookIndex, Number(e.target.value) || 1)} className="w-20 rounded-xl border-2 border-line px-3 py-2 text-center font-black" />
+      </div>
+    </div>
+  )
+}
+
 const AI_LABEL = { chat: '💬 Chat', food: '📸 Fotos de comida', english: '✍️ Inglés', coach: '🧠 Coach' }
 const MODEL_LABEL = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'claude-opus-5-5': 'Opus 5.5' }
 
@@ -325,6 +346,31 @@ export default function Profile() {
         <Row label="🎮 Juegos máx."><Stepper value={settings.gamesLimit} onChange={set('gamesLimit')} step={5} min={0} max={240} unit="min" /></Row>
         <Row label="⚖️ Peso inicial"><Stepper value={settings.startWeight} onChange={set('startWeight')} step={0.5} min={40} max={150} unit="kg" /></Row>
         <Row label="🏆 Peso meta"><Stepper value={settings.goalWeight} onChange={set('goalWeight')} step={0.5} min={40} max={150} unit="kg" /></Row>
+      </Group>
+
+      <Group emoji="🌱" title="Crecimiento">
+        <Row label="📵 Domingo digital">
+          <Switch checked={settings.digitalSunday !== false} onChange={set('digitalSunday')} />
+        </Row>
+        <p className="-mt-2 text-xs font-bold text-muted">Los domingos la meta de redes y videojuegos es 0 minutos.</p>
+        <Row label="🌅 Madrugar antes de">
+          <input type="time" value={settings.wakeGoal || '06:00'} onChange={(e) => e.target.value && set('wakeGoal')(e.target.value)} className="rounded-xl border-2 border-line px-3 py-2 font-black" />
+        </Row>
+        <Row label="📖 Capítulos por día">
+          <Stepper value={settings.bible?.goal || 3} onChange={(v) => updateSettings((d) => { d.bible = { ...(d.bible || {}), goal: v } })} step={1} min={1} max={20} />
+        </Row>
+        <BiblePosition />
+        <Row label="🐷 Meta de ahorro">
+          <input
+            inputMode="numeric"
+            value={(settings.savings?.goal || 0).toLocaleString('es-CO')}
+            onChange={(e) => {
+              const v = Number(e.target.value.replace(/[^0-9]/g, '')) || 0
+              updateSettings((d) => { d.savings = { ...(d.savings || {}), goal: v } })
+            }}
+            className="w-36 rounded-xl border-2 border-line px-3 py-2 text-right font-black"
+          />
+        </Row>
       </Group>
 
       <Group emoji="✨" title="Hábitos">
